@@ -1,22 +1,11 @@
-<!DOCTYPE html>
-<html>
-<head>
-  <title>Random Number</title>
-</head>
-
-<body>
-  <h1 id=randomValue></h1>
-  <script>
-    fetch("http://localhost:8080/random")
-      .then(function (response) {
-        return response.json();
-      })
-      .then(function (resp) {
-        document.querySelector("#randomValue").innerHTML = resp.value;
-      })
-      .catch(function (error) {
-        console.log("Error: " + error);
-      });
-  </script>
-</body>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Power Grid Dashboard</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
