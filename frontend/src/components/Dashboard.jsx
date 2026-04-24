@@ -1,50 +1,212 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
-function Dashboard({ config, gophers }) {
-  const systemHighlights = [
-    "Configurable max distance and max connections",
-    "Separate rates for residential and commercial users",
-    "Proximity-based gopher damage simulation",
-    "Append-only audit records with role-based access",
+function Dashboard({ config, gophers, gridData, triggerDamageSimulation }) {
+  const [selectedCompanyId, setSelectedCompanyId] = useState(
+    gridData.companies[0] ? String(gridData.companies[0].id) : ""
+  );
+  const companyPlants = useMemo(
+    () =>
+      gridData.plants.filter(
+        (plant) => String(plant.companyId) === selectedCompanyId
+      ),
+    [gridData.plants, selectedCompanyId]
+  );
+  const [selectedPlantId, setSelectedPlantId] = useState(
+    companyPlants[0] ? String(companyPlants[0].id) : ""
+  );
+  useEffect(() => {
+    if (!companyPlants.some((plant) => String(plant.id) === selectedPlantId)) {
+      setSelectedPlantId(companyPlants[0] ? String(companyPlants[0].id) : "");
+    }
+  }, [companyPlants, selectedPlantId]);
+  const latestBillingCycle = gridData.billingCycles[gridData.billingCycles.length - 1];
+  const failedFacilities = [
+    ...gridData.plants,
+    ...gridData.substations,
+    ...gridData.transformers,
+  ].filter((facility) => facility.health === 0);
+  const customersByTransformer = gridData.customers.reduce((accumulator, customer) => {
+    if (!accumulator[customer.transformerId]) {
+      accumulator[customer.transformerId] = [];
+    }
+    accumulator[customer.transformerId].push(customer);
+    return accumulator;
+  }, {});
+
+  const transformersBySubstation = gridData.transformers.reduce((accumulator, transformer) => {
+    if (!accumulator[transformer.sourceSubstationId]) {
+      accumulator[transformer.sourceSubstationId] = [];
+    }
+    accumulator[transformer.sourceSubstationId].push(transformer);
+    return accumulator;
+  }, {});
+
+  const substationsByPlant = gridData.substations.reduce((accumulator, substation) => {
+    if (!accumulator[substation.sourcePlantId]) {
+      accumulator[substation.sourcePlantId] = [];
+    }
+    accumulator[substation.sourcePlantId].push(substation);
+    return accumulator;
+  }, {});
+  const allFacilities = [
+    ...gridData.plants.map((entry) => ({ ...entry, type: "Plant" })),
+    ...gridData.substations.map((entry) => ({ ...entry, type: "Substation" })),
+    ...gridData.transformers.map((entry) => ({ ...entry, type: "Transformer" })),
   ];
+  const getHealthStatus = (health) => {
+    if (health === 100) return "Healthy";
+    if (health >= 70) return "Degraded";
+    if (health > 0) return "Damaged";
+    return "Failed";
+  };
+  const damagedFacilities = allFacilities.filter((entry) => entry.health < 100);
+  const selectedPlant = useMemo(
+    () => companyPlants.find((plant) => String(plant.id) === selectedPlantId),
+    [companyPlants, selectedPlantId]
+  );
+  const selectedSubstations = selectedPlant
+    ? gridData.substations.filter((entry) => entry.sourcePlantId === selectedPlant.id)
+    : [];
+  const selectedTransformers = gridData.transformers.filter((entry) =>
+    selectedSubstations.some((substation) => substation.id === entry.sourceSubstationId)
+  );
+  const selectedCustomers = gridData.customers.filter((entry) =>
+    selectedTransformers.some((transformer) => transformer.id === entry.transformerId)
+  );
 
   return (
     <div>
       <h1>Power Grid Dashboard</h1>
-      <p>Simple front end based on class diagram + modification proposal.</p>
-
-      <div className="cards">
+      <div className="cards dashboard-metrics">
         <div className="card">
-          <h3>Configuration</h3>
-          <p>Max distance: {config.maxDistance}</p>
-          <p>Max connections: {config.maxConnections}</p>
-          <p>Residential rate: ${config.residentialRate}</p>
-          <p>Commercial rate: ${config.commercialRate}</p>
+          <h3>System Counts</h3>
+          <p>Companies: {gridData.companies.length}</p>
+          <p>Plants: {gridData.plants.length}</p>
+          <p>Substations: {gridData.substations.length}</p>
+          <p>Transformers: {gridData.transformers.length}</p>
+          <p>Customers: {gridData.customers.length}</p>
         </div>
 
         <div className="card">
-          <h3>Gopher State</h3>
+          <h3>Operational Health</h3>
           <p>Active gophers: {gophers.length}</p>
-          <p>
-            Damage model: infrastructure degrades when gophers are within
-            configured range.
-          </p>
+          <p>Open maintenance issues: {gridData.maintenanceIssues.filter((item) => item.status === "open").length}</p>
+          <p>Failed facilities: {failedFacilities.length}</p>
+          <p>Max damage range: {config.maxDistance}</p>
+        </div>
+
+        <div className="card">
+          <h3>Financials</h3>
+          <p>Latest revenue: ${latestBillingCycle.totalRevenue}</p>
+          <p>Maintenance costs: ${latestBillingCycle.totalMaintenanceCost}</p>
+          <p>Generation costs: ${latestBillingCycle.totalGenerationCost}</p>
         </div>
       </div>
 
-      <h3>System Highlights</h3>
-      <ul>
-        {systemHighlights.map((item) => (
-          <li key={item}>{item}</li>
+  
+      <select
+        id="companySelect"
+        value={selectedCompanyId}
+        onChange={(event) => setSelectedCompanyId(event.target.value)}
+      >
+        {gridData.companies.map((company) => (
+          <option key={company.id} value={company.id}>
+            {company.longName}
+          </option>
         ))}
-      </ul>
+      </select>
 
-      <h3>Domain Notes From Q&A</h3>
-      <ul>
-        <li>One power company can own multiple power plants.</li>
-        <li>Same customer type shares the same standard rate.</li>
-        <li>Substation/transformer power source is fixed after creation.</li>
-      </ul>
+      <div className="relationship-layout">
+        <div className="card">
+          <h3>Power Plant View</h3>
+          <select
+            id="plantSelect"
+            value={selectedPlantId}
+            onChange={(event) => setSelectedPlantId(event.target.value)}
+          >
+            {companyPlants.map((plant) => (
+              <option key={plant.id} value={plant.id}>
+                {plant.name}
+              </option>
+            ))}
+          </select>
+          {selectedPlant ? (
+            <div>
+              <h4>{selectedPlant.name}</h4>
+              <p>Health: {selectedPlant.health}% {getHealthStatus(selectedPlant.health)}</p>
+              <p>Substations: {selectedSubstations.length}</p>
+              <p>Transformers: {selectedTransformers.length}</p>
+              <p>Customers: {selectedCustomers.length}</p>
+            </div>
+          ) : (
+            <p>No plant under selected company.</p>
+          )}
+        </div>
+
+        <div className="card">
+          <h3>Grid Relationship View</h3>
+          {!selectedPlant ? (
+            <p>Select a plant to view relationships.</p>
+          ) : (
+            <ul className="tree">
+              <li key={selectedPlant.id}>
+                <strong>{selectedPlant.name}</strong> - {selectedPlant.health}%{" "}
+                {getHealthStatus(selectedPlant.health)}
+                <ul>
+                  {(substationsByPlant[selectedPlant.id] || []).map((substation) => (
+                    <li key={substation.id}>
+                      Substation: {substation.name} - {substation.health}%{" "}
+                      {getHealthStatus(substation.health)}
+                      <ul>
+                        {(transformersBySubstation[substation.id] || []).map((transformer) => (
+                          <li key={transformer.id}>
+                            Transformer: {transformer.name} - {transformer.health}%{" "}
+                            {getHealthStatus(transformer.health)}
+                            <ul>
+                              {(customersByTransformer[transformer.id] || []).map((customer) => (
+                                <li key={customer.id}>
+                                  Customer: {customer.name} ({customer.type}) - bill ${customer.billDue}
+                                </li>
+                              ))}
+                            </ul>
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            </ul>
+          )}
+        </div>
+      </div>
+
+      <h3>Gopher Damage Snapshot</h3>
+      {damagedFacilities.length === 0 ? (
+        <p>No facilities damaged yet. Run simulation from Gopher Control.</p>
+      ) : (
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Facility</th>
+              <th>Type</th>
+              <th>Health</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {damagedFacilities.map((facility) => (
+              <tr key={`${facility.type}-${facility.id}`}>
+                <td>{facility.name}</td>
+                <td>{facility.type}</td>
+                <td>{facility.health}%</td>
+                <td>{getHealthStatus(facility.health)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
     </div>
   );
 }
