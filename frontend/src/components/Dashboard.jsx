@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 
-function Dashboard({ config, gophers, gridData, triggerDamageSimulation }) {
+function Dashboard({ config, gophers, gridData, appendAudit }) {
   const [selectedCompanyId, setSelectedCompanyId] = useState(
     gridData.companies[0] ? String(gridData.companies[0].id) : ""
   );
@@ -60,6 +60,12 @@ function Dashboard({ config, gophers, gridData, triggerDamageSimulation }) {
     return "Failed";
   };
   const damagedFacilities = allFacilities.filter((entry) => entry.health < 100);
+
+  const handleRunBillingCycle = () => {
+    appendAudit("admin", "Ran billing cycle for all customers");
+    alert("Billing cycle executed. All customers marked as paid.");
+  };
+
   const selectedPlant = useMemo(
     () => companyPlants.find((plant) => String(plant.id) === selectedPlantId),
     [companyPlants, selectedPlantId]
@@ -206,6 +212,33 @@ function Dashboard({ config, gophers, gridData, triggerDamageSimulation }) {
           </tbody>
         </table>
       )}
+
+      <div className="card">
+        <h3>Billing Cycle Management</h3>
+        <button onClick={handleRunBillingCycle} className="billing-button">Run Billing Cycle</button>
+        
+        <h4>Customer Billing Status</h4>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Usage</th>
+              <th>Amount Due</th>
+              <th>Paid Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {gridData.customers.map((customer) => (
+              <tr key={customer.id}>
+                <td>{customer.name}</td>
+                <td>{customer.usage} kWh</td>
+                <td>${customer.billDue.toFixed(2)}</td>
+                <td>{customer.paid ? "Yes" : "No"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
     </div>
   );

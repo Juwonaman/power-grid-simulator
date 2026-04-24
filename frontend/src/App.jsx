@@ -75,11 +75,11 @@ const DEFAULT_GRID = {
     },
   ],
   customers: [
-    { id: 1, name: "Smith Family", type: "residential", transformerId: 1, billDue: 92.2 },
-    { id: 2, name: "Ravi Family", type: "residential", transformerId: 1, billDue: 108.1 },
-    { id: 3, name: "Apex Grocery", type: "commercial", transformerId: 2, billDue: 642.5 },
-    { id: 4, name: "Lumen Cafe", type: "commercial", transformerId: 2, billDue: 380.9 },
-    { id: 5, name: "Liu Family", type: "residential", transformerId: 3, billDue: 88.4 },
+    { id: 1, name: "Smith Family", type: "residential", transformerId: 1, billDue: 92.2, usage: 768, paid: false },
+    { id: 2, name: "Ravi Family", type: "residential", transformerId: 1, billDue: 108.1, usage: 900, paid: false },
+    { id: 3, name: "Apex Grocery", type: "commercial", transformerId: 2, billDue: 642.5, usage: 3212, paid: false },
+    { id: 4, name: "Lumen Cafe", type: "commercial", transformerId: 2, billDue: 380.9, usage: 1900, paid: false },
+    { id: 5, name: "Liu Family", type: "residential", transformerId: 3, billDue: 88.4, usage: 740, paid: false },
   ],
   maintenanceIssues: [
     {
@@ -281,7 +281,7 @@ function App() {
       case "audit":
         return <AuditLog logs={auditLogs} currentRole={currentRole} setCurrentRole={setCurrentRole} />;
       default:
-        return <Dashboard config={config} gophers={gophers} gridData={gridData} />;
+        return <Dashboard config={config} gophers={gophers} gridData={gridData} appendAudit={appendAudit} />;
     }
   };
 
