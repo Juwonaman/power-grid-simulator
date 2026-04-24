@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 
 function GopherControl({ gophers, setGophers, appendAudit }) {
   const [gopher, setGopher] = useState({ x: "", y: "" });

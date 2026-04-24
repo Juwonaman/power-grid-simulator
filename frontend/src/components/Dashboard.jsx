@@ -1,3 +1,5 @@
+import React from "react";
+
 function Dashboard({ config, gophers }) {
   const systemHighlights = [
     "Configurable max distance and max connections",

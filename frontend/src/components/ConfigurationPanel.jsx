@@ -1,3 +1,5 @@
+import React from "react";
+
 function ConfigurationPanel({ config, setConfig, appendAudit }) {
   const handleChange = (event) => {
     const { name, value } = event.target;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import Sidebar from "./components/Sidebar";
 import Dashboard from "./components/Dashboard";
 import ConfigurationPanel from "./components/ConfigurationPanel";
@@ -9,17 +9,25 @@ import "./App.css";
 function App() {
   const [page, setPage] = useState("dashboard");
   const [config, setConfig] = useState(() => {
-    const persisted = localStorage.getItem("grid-config");
-    if (persisted) {
-      return JSON.parse(persisted);
-    }
-
-    return {
+    const defaultConfig = {
       maxDistance: 25,
       maxConnections: 10,
       residentialRate: 0.12,
       commercialRate: 0.2,
     };
+
+    const persisted = localStorage.getItem("grid-config");
+    if (persisted) {
+      try {
+        return JSON.parse(persisted);
+      } catch (error) {
+        // Recover from malformed localStorage data instead of crashing the app.
+        localStorage.removeItem("grid-config");
+        return defaultConfig;
+      }
+    }
+
+    return defaultConfig;
   });
   const [gophers, setGophers] = useState([]);
   const [auditLogs, setAuditLogs] = useState([
