@@ -54,12 +54,13 @@ const generateGridData = (config) => {
   }
   
   // Generate plants for each company
+  const plantNames = ["Plant North", "Plant South", "Plant East", "Plant West", "Plant Central"];
   companies.forEach(company => {
     for (let i = 1; i <= config.plantsPerCompany; i++) {
       plants.push({
         id: nextId++,
         companyId: company.id,
-        name: `Plant ${company.shortName}-${i}`,
+        name: plantNames[(i - 1) % plantNames.length],
         x: Math.random() * 50,
         y: Math.random() * 50,
         health: 100,
@@ -68,12 +69,13 @@ const generateGridData = (config) => {
   });
   
   // Generate substations for each plant
+  const substationNames = ["Substation A", "Substation B", "Substation C", "Substation D", "Substation E"];
   plants.forEach(plant => {
     for (let i = 1; i <= config.substationsPerCompany; i++) {
       substations.push({
         id: nextId++,
         sourcePlantId: plant.id,
-        name: `Substation ${plant.name}-${i}`,
+        name: substationNames[(i - 1) % substationNames.length],
         x: plant.x + Math.random() * 10 - 5,
         y: plant.y + Math.random() * 10 - 5,
         health: 100,
@@ -82,12 +84,13 @@ const generateGridData = (config) => {
   });
   
   // Generate transformers for each substation
+  const transformerNames = ["Transformer A1", "Transformer B1", "Transformer C1", "Transformer D1", "Transformer E1"];
   substations.forEach(substation => {
     for (let i = 1; i <= config.transformersPerCompany; i++) {
       transformers.push({
         id: nextId++,
         sourceSubstationId: substation.id,
-        name: `Transformer ${substation.name}-${i}`,
+        name: transformerNames[(i - 1) % transformerNames.length],
         x: substation.x + Math.random() * 5 - 2.5,
         y: substation.y + Math.random() * 5 - 2.5,
         health: 100,
@@ -96,15 +99,20 @@ const generateGridData = (config) => {
   });
   
   // Generate customers for each transformer
+  const customerNames = [
+    "Smith Family", "Ravi Family", "Apex Grocery", "Lumen Cafe", "Liu Family",
+    "Johnson Family", "Patel Family", "Corner Store", "Coffee Shop", "Wilson Family"
+  ];
   transformers.forEach(transformer => {
     for (let i = 1; i <= config.customersPerCompany; i++) {
       const isResidential = Math.random() > 0.3;
       const usage = isResidential ? Math.random() * 1000 + 500 : Math.random() * 3000 + 2000;
       const rate = isResidential ? config.residentialRate : config.commercialRate;
+      const customerIndex = (nextId - 1) % customerNames.length;
       
       customers.push({
         id: nextId++,
-        name: `Customer ${transformer.name}-${i}`,
+        name: customerNames[customerIndex],
         type: isResidential ? "residential" : "commercial",
         transformerId: transformer.id,
         billDue: usage * rate,

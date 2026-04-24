@@ -172,7 +172,7 @@ function Dashboard({ config, gophers, gridData, appendAudit }) {
                             <ul>
                               {(customersByTransformer[transformer.id] || []).map((customer) => (
                                 <li key={customer.id}>
-                                  Customer: {customer.name} ({customer.type}) - bill ${customer.billDue}
+                                  Customer: {customer.name} ({customer.type}) - bill ${customer.billDue.toFixed(1)}
                                 </li>
                               ))}
                             </ul>
