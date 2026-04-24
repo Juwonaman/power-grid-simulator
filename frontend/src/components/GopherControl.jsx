@@ -81,7 +81,7 @@ function GopherControl({
       ? []
       : facilityHealth.filter((facility) => {
       const distance = Math.hypot(facility.x - gopher.x, facility.y - gopher.y);
-      return distance <= Number(config.maxDistance);
+      return distance <= Number(config.maxDamageRange);
     });
 
   return (
@@ -166,17 +166,48 @@ function GopherControl({
         </ul>
       )}
 
-      <h3>Damage Outcomes</h3>
-      <p>
-        Proximity threshold: {config.maxDistance} | Damage intensity: {config.gopherDamageIntensity}
-      </p>
-      <ul>
-        {facilityHealth.map((facility) => (
-          <li key={`${facility.name}-${facility.id}`}>
-            {facility.name} health: {facility.health}%
-          </li>
-        ))}
-      </ul>
+      <div className="damage-outcomes-section">
+        <h3>Damage Outcomes</h3>
+        <div className="damage-config">
+          <p>Proximity threshold: <strong>{config.maxDamageRange}</strong> | Damage intensity: <strong>{config.gopherDamageIntensity}</strong></p>
+        </div>
+
+        <h4>Gopher Damage Snapshot</h4>
+        {facilityHealth.filter(f => f.health < 100).length === 0 ? (
+          <p>No facilities damaged yet. Run simulation above.</p>
+        ) : (
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Facility</th>
+                <th>Type</th>
+                <th>Health</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {facilityHealth
+                .filter(f => f.health < 100)
+                .map((facility) => {
+                  const getHealthStatus = (health) => {
+                    if (health === 100) return "Healthy";
+                    if (health >= 70) return "Degraded";
+                    if (health > 0) return "Damaged";
+                    return "Failed";
+                  };
+                  return (
+                    <tr key={`${facility.name}-${facility.id}`}>
+                      <td>{facility.name}</td>
+                      <td>{facility.type}</td>
+                      <td>{facility.health}%</td>
+                      <td>{getHealthStatus(facility.health)}</td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }

@@ -5,9 +5,9 @@ function Sidebar({ setPage }) {
     <div className="sidebar">
       <h2>Power Grid</h2>
       <button onClick={() => setPage("dashboard")}>Dashboard</button>
-      <button onClick={() => setPage("maintenance")}>Maintenance Issues</button>
       <button onClick={() => setPage("config")}>Configuration</button>
-      <button onClick={() => setPage("gophers")}>Gophers</button>
+      <button onClick={() => setPage("gophers")}>Gophers</button> 
+      <button onClick={() => setPage("maintenance")}>Maintenance Issues</button>
       <button onClick={() => setPage("audit")}>Audit Logs</button>
     </div>
   );

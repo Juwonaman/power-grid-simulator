@@ -8,100 +8,142 @@ import MaintenanceIssues from "./components/MaintenanceIssues";
 import "./App.css";
 
 const DEFAULT_CONFIG = {
+  // Damage / Gopher Settings
+  maxDamageRange: 25,
+  gopherDamageIntensity: 12,
+  gopherDamageLikelihood: 0.25,
+  
+  // Connection Limits
+  maxPlantConnections: 5,
+  maxSubstationConnections: 8,
+  maxTransformerConnections: 4,
   maxDistance: 25,
-  maxConnections: 10,
+  
+  // Billing / Rates
   residentialRate: 0.12,
   commercialRate: 0.2,
-  gopherDamageIntensity: 12,
-  startingPlants: 2,
-  startingSubstations: 3,
-  startingTransformers: 4,
-  startingCustomers: 8,
+  
+  // Initial Setup
+  numberOfCompanies: 1,
+  plantsPerCompany: 2,
+  substationsPerCompany: 3,
+  transformersPerCompany: 4,
+  customersPerCompany: 5,
+  employeesPerCompany: 4,
 };
 
-const DEFAULT_GRID = {
-  companies: [
-    {
-      id: 1,
-      longName: "Peachtree Power Company",
-      shortName: "PPC",
-      residentialRate: 0.12,
-      commercialRate: 0.2,
+const generateGridData = (config) => {
+  let nextId = 1;
+  const companies = [];
+  const plants = [];
+  const substations = [];
+  const transformers = [];
+  const customers = [];
+  
+  // Generate companies
+  for (let i = 1; i <= config.numberOfCompanies; i++) {
+    companies.push({
+      id: i,
+      longName: `Company ${i}`,
+      shortName: `C${i}`,
+      residentialRate: config.residentialRate,
+      commercialRate: config.commercialRate,
       revenue: 48000,
       totalCosts: 30250,
-    },
-  ],
-  plants: [
-    { id: 1, companyId: 1, name: "Plant North", x: 10, y: 20, health: 100 },
-    { id: 2, companyId: 1, name: "Plant South", x: 42, y: 36, health: 100 },
-  ],
-  substations: [
-    { id: 1, sourcePlantId: 1, name: "Substation A", x: 12, y: 28, health: 100 },
-    { id: 2, sourcePlantId: 1, name: "Substation B", x: 18, y: 31, health: 100 },
-    { id: 3, sourcePlantId: 2, name: "Substation C", x: 35, y: 39, health: 100 },
-  ],
-  transformers: [
-    {
-      id: 1,
-      sourceSubstationId: 1,
-      name: "Transformer A1",
-      x: 16,
-      y: 35,
-      health: 100,
-    },
-    {
-      id: 2,
-      sourceSubstationId: 2,
-      name: "Transformer B1",
-      x: 22,
-      y: 35,
-      health: 100,
-    },
-    {
-      id: 3,
-      sourceSubstationId: 3,
-      name: "Transformer C1",
-      x: 37,
-      y: 44,
-      health: 100,
-    },
-    {
-      id: 4,
-      sourceSubstationId: 3,
-      name: "Transformer C2",
-      x: 43,
-      y: 41,
-      health: 100,
-    },
-  ],
-  customers: [
-    { id: 1, name: "Smith Family", type: "residential", transformerId: 1, billDue: 92.2, usage: 768, paid: false },
-    { id: 2, name: "Ravi Family", type: "residential", transformerId: 1, billDue: 108.1, usage: 900, paid: false },
-    { id: 3, name: "Apex Grocery", type: "commercial", transformerId: 2, billDue: 642.5, usage: 3212, paid: false },
-    { id: 4, name: "Lumen Cafe", type: "commercial", transformerId: 2, billDue: 380.9, usage: 1900, paid: false },
-    { id: 5, name: "Liu Family", type: "residential", transformerId: 3, billDue: 88.4, usage: 740, paid: false },
-  ],
-  maintenanceIssues: [
-    {
-      id: 1,
-      entityType: "Transformer",
-      entityId: 2,
-      severity: "low",
-      status: "open",
-      description: "Routine inspection pending",
-    },
-  ],
-  billingCycles: [
-    {
-      id: 1,
-      startDate: "2026-04-01",
-      endDate: "2026-04-30",
-      totalRevenue: 48000,
-      totalMaintenanceCost: 5400,
-      totalGenerationCost: 24850,
-    },
-  ],
+    });
+  }
+  
+  // Generate plants for each company
+  companies.forEach(company => {
+    for (let i = 1; i <= config.plantsPerCompany; i++) {
+      plants.push({
+        id: nextId++,
+        companyId: company.id,
+        name: `Plant ${company.shortName}-${i}`,
+        x: Math.random() * 50,
+        y: Math.random() * 50,
+        health: 100,
+      });
+    }
+  });
+  
+  // Generate substations for each plant
+  plants.forEach(plant => {
+    for (let i = 1; i <= config.substationsPerCompany; i++) {
+      substations.push({
+        id: nextId++,
+        sourcePlantId: plant.id,
+        name: `Substation ${plant.name}-${i}`,
+        x: plant.x + Math.random() * 10 - 5,
+        y: plant.y + Math.random() * 10 - 5,
+        health: 100,
+      });
+    }
+  });
+  
+  // Generate transformers for each substation
+  substations.forEach(substation => {
+    for (let i = 1; i <= config.transformersPerCompany; i++) {
+      transformers.push({
+        id: nextId++,
+        sourceSubstationId: substation.id,
+        name: `Transformer ${substation.name}-${i}`,
+        x: substation.x + Math.random() * 5 - 2.5,
+        y: substation.y + Math.random() * 5 - 2.5,
+        health: 100,
+      });
+    }
+  });
+  
+  // Generate customers for each transformer
+  transformers.forEach(transformer => {
+    for (let i = 1; i <= config.customersPerCompany; i++) {
+      const isResidential = Math.random() > 0.3;
+      const usage = isResidential ? Math.random() * 1000 + 500 : Math.random() * 3000 + 2000;
+      const rate = isResidential ? config.residentialRate : config.commercialRate;
+      
+      customers.push({
+        id: nextId++,
+        name: `Customer ${transformer.name}-${i}`,
+        type: isResidential ? "residential" : "commercial",
+        transformerId: transformer.id,
+        billDue: usage * rate,
+        usage: Math.round(usage),
+        paid: false,
+      });
+    }
+  });
+  
+  return {
+    companies,
+    plants,
+    substations,
+    transformers,
+    customers,
+    maintenanceIssues: [
+      {
+        id: 1,
+        entityType: "Transformer",
+        entityId: 1,
+        severity: "low",
+        status: "open",
+        description: "Routine inspection pending",
+      },
+    ],
+    billingCycles: [
+      {
+        id: 1,
+        startDate: "2026-04-01",
+        endDate: "2026-04-30",
+        totalRevenue: 48000,
+        totalMaintenanceCost: 5400,
+        totalGenerationCost: 24850,
+      },
+    ],
+  };
 };
+
+const DEFAULT_GRID = generateGridData(DEFAULT_CONFIG);
 
 function App() {
   const [page, setPage] = useState("dashboard");
@@ -183,6 +225,11 @@ function App() {
   }, [gridData]);
 
   useEffect(() => {
+    setGridData(generateGridData(config));
+    appendAudit("admin", "Grid data regenerated based on configuration");
+  }, [config.numberOfCompanies, config.plantsPerCompany, config.substationsPerCompany, config.transformersPerCompany, config.customersPerCompany, config.employeesPerCompany, config.residentialRate, config.commercialRate]);
+
+  useEffect(() => {
     localStorage.setItem("grid-gophers", JSON.stringify(gophers));
   }, [gophers]);
 
@@ -211,7 +258,7 @@ function App() {
       items.map((item) => {
         const impactedBy = gophers.filter((gopher) => {
           const distance = Math.hypot(item.x - gopher.x, item.y - gopher.y);
-          return distance <= Number(config.maxDistance);
+          return distance <= Number(config.maxDamageRange);
         });
 
         if (impactedBy.length === 0) {
@@ -271,9 +318,9 @@ function App() {
             moveGopher={moveGopher}
             triggerDamageSimulation={triggerDamageSimulation}
             facilityHealth={[
-              ...gridData.plants,
-              ...gridData.substations,
-              ...gridData.transformers,
+              ...gridData.plants.map((p) => ({ ...p, type: "Plant" })),
+              ...gridData.substations.map((s) => ({ ...s, type: "Substation" })),
+              ...gridData.transformers.map((t) => ({ ...t, type: "Transformer" })),
             ]}
             appendAudit={appendAudit}
           />

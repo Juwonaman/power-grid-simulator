@@ -91,6 +91,7 @@ function Dashboard({ config, gophers, gridData, appendAudit }) {
           <p>Substations: {gridData.substations.length}</p>
           <p>Transformers: {gridData.transformers.length}</p>
           <p>Customers: {gridData.customers.length}</p>
+          <p>Employees: {gridData.companies.length * config.employeesPerCompany}</p>
         </div>
 
         <div className="card">
@@ -98,7 +99,7 @@ function Dashboard({ config, gophers, gridData, appendAudit }) {
           <p>Active gophers: {gophers.length}</p>
           <p>Open maintenance issues: {gridData.maintenanceIssues.filter((item) => item.status === "open").length}</p>
           <p>Failed facilities: {failedFacilities.length}</p>
-          <p>Max damage range: {config.maxDistance}</p>
+          <p>Max damage range: {config.maxDamageRange}</p>
         </div>
 
         <div className="card">
@@ -187,33 +188,21 @@ function Dashboard({ config, gophers, gridData, appendAudit }) {
         </div>
       </div>
 
-      <h3>Gopher Damage Snapshot</h3>
-      {damagedFacilities.length === 0 ? (
-        <p>No facilities damaged yet. Run simulation from Gopher Control.</p>
-      ) : (
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Facility</th>
-              <th>Type</th>
-              <th>Health</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {damagedFacilities.map((facility) => (
-              <tr key={`${facility.type}-${facility.id}`}>
-                <td>{facility.name}</td>
-                <td>{facility.type}</td>
-                <td>{facility.health}%</td>
-                <td>{getHealthStatus(facility.health)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
       <div className="card">
+        <h3>All Facilities Status</h3>
+        <ul className="facility-list">
+          {allFacilities.map((facility) => (
+            <li key={`${facility.type}-${facility.id}`}>
+              <span className="facility-name">{facility.name}</span>
+              <span className={`health-indicator health-${Math.max(0, Math.min(100, facility.health))}`}>
+                {facility.health}%
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="card billing-section">
         <h3>Billing Cycle Management</h3>
         <button onClick={handleRunBillingCycle} className="billing-button">Run Billing Cycle</button>
         
