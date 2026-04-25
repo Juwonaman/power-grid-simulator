@@ -1,9 +1,41 @@
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 
 const EMPLOYEE_OPTIONS = ["John Smith", "Jane Doe", "Mike Johnson", "Sarah Williams"];
 
-function MaintenanceIssues({ issues = [], allFacilities = [], appendAudit }) {
+function MaintenanceIssues({ issues = [], allFacilities = [], gridData = {}, appendAudit }) {
     const [assignedEmployees, setAssignedEmployees] = useState({});
+    const [selectedCompanyId, setSelectedCompanyId] = useState(
+      gridData.companies?.[0] ? String(gridData.companies[0].id) : ""
+    );
+
+  const companyFacilities = useMemo(() => {
+    if (!gridData.plants || !gridData.substations || !gridData.transformers) {
+      return [];
+    }
+
+    const plants = gridData.plants
+      .filter((plant) => String(plant.companyId) === selectedCompanyId)
+      .map((entry) => ({ ...entry, type: "Plant" }));
+    
+    const substations = gridData.substations
+      .filter((substation) => {
+        const plant = gridData.plants.find((p) => p.id === substation.sourcePlantId);
+        return String(plant?.companyId) === selectedCompanyId;
+      })
+      .map((entry) => ({ ...entry, type: "Substation" }));
+    
+    const transformers = gridData.transformers
+      .filter((transformer) => {
+        const substation = gridData.substations.find(
+          (s) => s.id === transformer.sourceSubstationId
+        );
+        const plant = gridData.plants.find((p) => p.id === substation?.sourcePlantId);
+        return String(plant?.companyId) === selectedCompanyId;
+      })
+      .map((entry) => ({ ...entry, type: "Transformer" }));
+    
+    return [...plants, ...substations, ...transformers];
+  }, [gridData, selectedCompanyId]);
 
   const markResolved = (issueId) => {
     appendAudit("operator", `Reviewed maintenance issue #${issueId} (frontend placeholder)`);
@@ -65,11 +97,24 @@ function MaintenanceIssues({ issues = [], allFacilities = [], appendAudit }) {
           ))}
         </tbody>
       </table>
+
       <div className="card">
-        <h3>All Facilities Status</h3>
+        <h3>Company Facilities Status</h3>
+
+        <select
+          value={selectedCompanyId}
+          onChange={(event) => setSelectedCompanyId(event.target.value)}
+          className="company-select"
+        >
+          {gridData.companies?.map((company) => (
+            <option key={company.id} value={company.id}>
+              {company.longName}
+            </option>
+          ))}
+        </select>
 
         <ul className="facility-list">
-          {allFacilities.map((facility) => (
+          {companyFacilities.map((facility) => (
             <li key={`${facility.type}-${facility.id}`}>
               <span className="facility-name">{facility.name}</span>
               <span
@@ -85,7 +130,7 @@ function MaintenanceIssues({ issues = [], allFacilities = [], appendAudit }) {
         </ul>
       </div>
     </div>
-    
   );
 }
+
 export default MaintenanceIssues;

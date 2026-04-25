@@ -305,114 +305,138 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
         </button>
 
       <div className="relationship-layout">
-        <div className="card">
-          <h3>Power Plant View</h3>
+        <div>
+          <div className="card">
+            <h3>Power Plant View</h3>
 
-          <select
-            id="plantSelect"
-            value={selectedPlantId}
-            onChange={(event) => setSelectedPlantId(event.target.value)}
-          >
-            {companyPlants.map((plant) => (
-              <option key={plant.id} value={plant.id}>
-                {plant.name}
-              </option>
-            ))}
-          </select>
+            <select
+              id="plantSelect"
+              value={selectedPlantId}
+              onChange={(event) => setSelectedPlantId(event.target.value)}
+            >
+              {companyPlants.map((plant) => (
+                <option key={plant.id} value={plant.id}>
+                  {plant.name}
+                </option>
+              ))}
+            </select>
 
-          {selectedPlant ? (
-            <div>
-              <h4>{selectedPlant.name}</h4>
-              <p>
-                Health: {selectedPlant.health}%{" "}
-                {getHealthStatus(selectedPlant.health)}
-              </p>
-              <p>Substations: {selectedSubstations.length}</p>
-              <p>Transformers: {selectedPlantTransformers.length}</p>
-              <p>Customers: {selectedPlantCustomers.length}</p>
-            </div>
-          ) : (
-            <p>No plant under selected company.</p>
-          )}
+            {selectedPlant ? (
+              <div>
+                <h4>{selectedPlant.name}</h4>
+                <p>
+                  Health: {selectedPlant.health}%{" "}
+                  {getHealthStatus(selectedPlant.health)}
+                </p>
+                <p>Substations: {selectedSubstations.length}</p>
+                <p>Transformers: {selectedPlantTransformers.length}</p>
+                <p>Customers: {selectedPlantCustomers.length}</p>
+              </div>
+            ) : (
+              <p>No plant under selected company.</p>
+            )}
+          </div>
+
+          <div className="card">
+            <h3>Grid Relationship View</h3>
+
+            {!selectedPlant ? (
+              <p>Select a plant to view relationships.</p>
+            ) : selectedSubstations.length === 0 ? (
+              <p>No substations for this plant.</p>
+            ) : (
+              <div>
+                <label htmlFor="substationSelect">Select Substation:</label>
+                <select
+                  id="substationSelect"
+                  value={selectedSubstationId}
+                  onChange={(event) => setSelectedSubstationId(event.target.value)}
+                  className="substation-select"
+                >
+                  {selectedSubstations.map((substation) => (
+                    <option key={substation.id} value={substation.id}>
+                      {substation.name}
+                    </option>
+                  ))}
+                </select>
+
+                {selectedSubstation && (
+                  <div>
+                    <p>
+                      <strong>{selectedSubstation.name}</strong> -{" "}
+                      {selectedSubstation.health}%{" "}
+                      {getHealthStatus(selectedSubstation.health)}
+                    </p>
+
+                    <label htmlFor="transformerSelect">Select Transformer:</label>
+                    <select
+                      id="transformerSelect"
+                      value={selectedTransformerId}
+                      onChange={(event) =>
+                        setSelectedTransformerId(event.target.value)
+                      }
+                      className="transformer-select"
+                    >
+                      {selectedSubstationTransformers.map((transformer) => (
+                        <option key={transformer.id} value={transformer.id}>
+                          {transformer.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    {selectedTransformer ? (
+                      <div className="tree">
+                        <p>
+                          <strong>{selectedTransformer.name}</strong> -{" "}
+                          {selectedTransformer.health}%{" "}
+                          {getHealthStatus(selectedTransformer.health)}
+                        </p>
+
+                        <h4>Connected Customers</h4>
+
+                        {selectedTransformerCustomers.length === 0 ? (
+                          <p>No customers connected to this transformer.</p>
+                        ) : (
+                          <ul>
+                            {selectedTransformerCustomers.map((customer) => (
+                              <li key={customer.id}>
+                                {customer.name} ({customer.type}) - bill $
+                                {customer.billDue.toFixed(2)}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    ) : (
+                      <p>No transformers for this substation.</p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className="card">
-          <h3>Grid Relationship View</h3>
-
-          {!selectedPlant ? (
-            <p>Select a plant to view relationships.</p>
-          ) : selectedSubstations.length === 0 ? (
-            <p>No substations for this plant.</p>
-          ) : (
-            <div>
-              <label htmlFor="substationSelect">Select Substation:</label>
-              <select
-                id="substationSelect"
-                value={selectedSubstationId}
-                onChange={(event) => setSelectedSubstationId(event.target.value)}
-                className="substation-select"
-              >
-                {selectedSubstations.map((substation) => (
-                  <option key={substation.id} value={substation.id}>
-                    {substation.name}
-                  </option>
-                ))}
-              </select>
-
-              {selectedSubstation && (
-                <div>
-                  <p>
-                    <strong>{selectedSubstation.name}</strong> -{" "}
-                    {selectedSubstation.health}%{" "}
-                    {getHealthStatus(selectedSubstation.health)}
-                  </p>
-
-                  <label htmlFor="transformerSelect">Select Transformer:</label>
-                  <select
-                    id="transformerSelect"
-                    value={selectedTransformerId}
-                    onChange={(event) =>
-                      setSelectedTransformerId(event.target.value)
-                    }
-                    className="transformer-select"
-                  >
-                    {selectedSubstationTransformers.map((transformer) => (
-                      <option key={transformer.id} value={transformer.id}>
-                        {transformer.name}
-                      </option>
-                    ))}
-                  </select>
-
-                  {selectedTransformer ? (
-                    <div className="tree">
-                      <p>
-                        <strong>{selectedTransformer.name}</strong> -{" "}
-                        {selectedTransformer.health}%{" "}
-                        {getHealthStatus(selectedTransformer.health)}
-                      </p>
-
-                      <h4>Connected Customers</h4>
-
-                      {selectedTransformerCustomers.length === 0 ? (
-                        <p>No customers connected to this transformer.</p>
-                      ) : (
-                        <ul>
-                          {selectedTransformerCustomers.map((customer) => (
-                            <li key={customer.id}>
-                              {customer.name} ({customer.type}) - bill $
-                              {customer.billDue.toFixed(2)}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  ) : (
-                    <p>No transformers for this substation.</p>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+        <div>
+          <div className="card">
+            <h3>Damage & Impact Status</h3>
+            <p><strong>Active Gophers:</strong> {gophers.length}</p>
+            <p><strong>Open Issues:</strong> {gridData.maintenanceIssues.filter((item) => item.status === "open").length}</p>
+            <p><strong>Failed Facilities:</strong> {failedFacilities.length}</p>
+            <p><strong>Max Damage Range:</strong> {config.maxDamageRange}</p>
+            
+            <h4>Current Billing Cycle</h4>
+            {companyBillingCycle ? (
+              <div>
+                <p><strong>Period:</strong> {companyBillingCycle.startDate} to {companyBillingCycle.endDate}</p>
+                {/* <p><strong>Total Revenue:</strong> ${companyBillingCycle.totalRevenue.toFixed(2)}</p> */}
+                {/* <p><strong>Maintenance Cost:</strong> ${companyBillingCycle.totalMaintenanceCost.toFixed(2)}</p> */}
+                {/* <p><strong>Generation Cost:</strong> ${companyBillingCycle.totalGenerationCost.toFixed(2)}</p> */}
+              </div>
+            ) : (
+              <p>No billing cycle available.</p>
+            )}
+          </div>
         </div>
       </div>
       <div className="card billing-section">
@@ -459,38 +483,6 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
             )}
           </tbody>
         </table>
-      </div>
-
-      <div className="card">
-        <h3>All Facilities Status</h3>
-        
-        <select
-          value={selectedFacilitiesCompanyId}
-          onChange={(event) => setSelectedFacilitiesCompanyId(event.target.value)}
-          className="company-select"
-        >
-          {gridData.companies.map((company) => (
-            <option key={company.id} value={company.id}>
-              {company.longName}
-            </option>
-          ))}
-        </select>
-
-        <ul className="facility-list">
-          {facilitiesCompanyFacilities.map((facility) => (
-            <li key={`${facility.type}-${facility.id}`}>
-              <span className="facility-name">{facility.name}</span>
-              <span
-                className={`health-indicator health-${Math.max(
-                  0,
-                  Math.min(100, facility.health)
-                )}`}
-              >
-                {facility.health}%
-              </span>
-            </li>
-          ))}
-        </ul>
       </div>
     </div>
   );

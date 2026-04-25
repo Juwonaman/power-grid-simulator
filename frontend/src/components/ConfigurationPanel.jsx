@@ -146,37 +146,11 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit }) {
               />
             </div>
           </div>
-
-          {/* Billing / Rates */}
-          <div className="config-section">
-            <h2>Billing / Rates</h2>
-            <div className="form-grid">
-              <label htmlFor="residentialRate">Residential Rate: {config.residentialRate}</label>
-              <input
-                id="residentialRate"
-                name="residentialRate"
-                type="number"
-                step="0.01"
-                value={config.residentialRate}
-                onChange={handleChange}
-              />
-
-              <label htmlFor="commercialRate">Commercial Rate: {config.commercialRate}</label>
-              <input
-                id="commercialRate"
-                name="commercialRate"
-                type="number"
-                step="0.01"
-                value={config.commercialRate}
-                onChange={handleChange}
-              />
-            </div>
-          </div>
         </div>
 
         {/* RIGHT COLUMN - Company Settings */}
         <div className="config-column">
-          {/* Initial Setup */}
+          {/* Company Setup */}
           <div className="config-section">
             <h2>Company Setup</h2>
             <div className="form-grid">
@@ -233,8 +207,30 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit }) {
                 value={config.employeesPerCompany}
                 onChange={handleChange}
               />
+            </div>          
+            <div className="form-grid">
+              <label htmlFor="residentialRate">Residential Rate: {config.residentialRate}</label>
+              <input
+                id="residentialRate"
+                name="residentialRate"
+                type="number"
+                step="0.01"
+                value={config.residentialRate}
+                onChange={handleChange}
+              />
+
+              <label htmlFor="commercialRate">Commercial Rate: {config.commercialRate}</label>
+              <input
+                id="commercialRate"
+                name="commercialRate"
+                type="number"
+                step="0.01"
+                value={config.commercialRate}
+                onChange={handleChange}
+              />
             </div>
           </div>
+          
         </div>
       </div>
 

@@ -341,6 +341,7 @@ function App() {
     ...gridData.substations.map((substation) => ({ ...substation, type: "Substation" })),
     ...gridData.transformers.map((transformer) => ({ ...transformer, type: "Transformer" })),
   ]}
+  gridData={gridData}
   appendAudit={appendAudit}
 />
         );
