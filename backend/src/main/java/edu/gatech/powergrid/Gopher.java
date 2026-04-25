@@ -4,19 +4,32 @@ import org.javamoney.moneta.Money;
 
 import java.util.Date;
 import java.util.HashMap;
+import java.util.Random;
 
 public class Gopher {
 
+    Grid grid = Grid.getInstance();
+
+    private String name;
     private int xCoordinate;
     private int yCoordinate;
     private int destroyFrequency;
     private int damageLevel;
 
-    public Gopher(int xCoordinate, int yCoordinate, int destroyFrequency, int damageLevel) {
+    public Gopher(String name, int xCoordinate, int yCoordinate, int destroyFrequency, int damageLevel) {
+        this.name = name;
         this.xCoordinate = xCoordinate;
         this.yCoordinate = yCoordinate;
         this.destroyFrequency = destroyFrequency;
         this.damageLevel = damageLevel;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
     }
 
     public int getxCoordinate() {
@@ -54,6 +67,13 @@ public class Gopher {
     public void moveGopher(int xCoordinate, int yCoordinate){
         setxCoordinate(xCoordinate);
         setyCoordinate(yCoordinate);
+    }
+
+    public void moveGopher(){
+        Random random = new Random();
+
+        setxCoordinate(random.nextInt(grid.getWidth()));
+        setyCoordinate(random.nextInt(grid.getHeight()));
     }
 
 }

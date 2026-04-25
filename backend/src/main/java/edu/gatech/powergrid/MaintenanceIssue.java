@@ -12,6 +12,7 @@ public class MaintenanceIssue {
     private Money materialsCost;
     private Money amountDue;
     private final Facility facility;
+    private boolean issueSubmitted;
     private boolean issueResolved;
 
 

@@ -1,4 +1,5 @@
 package edu.gatech.powergrid;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
@@ -11,20 +12,23 @@ public class Customer {
     private int yCoordinate;
     private final boolean isCommercialResident;
     private HashMap<String, Integer> powerUsageByCycle;
-    private int totalPowerUsage;
+    private int powerUsagePerDay;
     private List<CustomerBill> customerBills;
+    private final Transformer transformer;
 
+    Grid grid = Grid.getInstance();
 
-    public Customer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident) {
+    public Customer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident, Transformer transformer) {
         this.name = name;
         this.accountId = UUID.randomUUID().toString();
         this.xCoordinate = xCoordinate;
         this.yCoordinate = yCoordinate;
         this.isCommercialResident = isCommercialResident;
+        this.transformer = transformer;
     }
 
     public void calculatePowerUsage(){
-        this.totalPowerUsage = 0;
+        this.powerUsagePerDay = 0;
     }
 
     public int getxCoordinate() {
@@ -59,7 +63,12 @@ public class Customer {
         return isCommercialResident;
     }
 
-    public int getTotalPowerUsage() {
-        return totalPowerUsage;
+    public int getPowerUsagePerDay() {
+        return powerUsagePerDay;
     }
+
+    public Transformer getTransformer() {
+        return transformer;
+    }
+
 }

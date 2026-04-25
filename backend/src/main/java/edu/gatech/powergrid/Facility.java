@@ -4,9 +4,12 @@ package edu.gatech.powergrid;
 import org.javamoney.moneta.Money;
 
 import java.util.HashMap;
+import java.util.Random;
 import java.util.UUID;
 
 abstract class Facility {
+
+    Grid grid = Grid.getInstance();
 
     protected final String id;
     protected Money initialBuildingCost;
@@ -17,7 +20,7 @@ abstract class Facility {
     protected int maxConnections;
 
     public Facility(Money initialBuildingCost, int xCoordinate, int yCoordinate, int maxDistance, int maxConnections) {
-        this.id = UUID.randomUUID().toString();;
+        this.id = UUID.randomUUID().toString();
         this.initialBuildingCost = initialBuildingCost;
         this.xCoordinate = xCoordinate;
         this.yCoordinate = yCoordinate;
@@ -43,7 +46,7 @@ abstract class Facility {
 
     abstract boolean validateMaxConnections();
 
-   public void submitMaintenanceRequest(int hourlyRequirement, Money materialsCost){
+   public void submitMaintenanceRequest(Facility facility){
        MaintenanceIssue maintenanceIssue = new MaintenanceIssue(hourlyRequirement, materialsCost, this);
        this.maintenanceIssues.put(maintenanceIssue.getId(), maintenanceIssue);
    }
@@ -53,7 +56,15 @@ abstract class Facility {
        return !(distance > this.maxDistance);
    }
 
-    //    abstract boolean addNewConnection(Facility facility);
-    //    abstract boolean addNewConnection(Substation substation);
+    public HashMap<String, MaintenanceIssue> getMaintenanceIssues() {
+        return maintenanceIssues;
+    }
 
+    public int getMaxDistance() {
+        return maxDistance;
+    }
+
+    public int getMaxConnections() {
+        return maxConnections;
+    }
 }

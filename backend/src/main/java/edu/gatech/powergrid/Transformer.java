@@ -6,11 +6,16 @@ import java.util.HashMap;
 
 public class Transformer extends Facility {
 
+    //Consider Adding canceled customer
+
     private Money recurringMaintenanceCost;
     private HashMap<String, Customer> customers;
+    private final Substation substation;
 
-    public Transformer(Money initialBuildingCost, int xCoordinate, int yCoordinate, int maxDistance, int maxConnections) {
+    public Transformer(Money initialBuildingCost, int xCoordinate, int yCoordinate, int maxDistance, int maxConnections, Money recurringMaintenanceCost, Substation substation) {
         super(initialBuildingCost, xCoordinate, yCoordinate, maxDistance, maxConnections);
+        this.recurringMaintenanceCost = recurringMaintenanceCost;
+        this.substation = substation;
     }
 
     @Override
@@ -18,12 +23,27 @@ public class Transformer extends Facility {
         return customers.size() <= this.maxConnections;
     }
 
-    boolean addNewConnection(Customer customer) {
-        if (validateMaxConnections() && validateMaxDistance(customer.getxCoordinate(), customer.getyCoordinate())){
-            this.customers.put(customer.getAccountId(), customer);
-            return true;
+    Customer addCustomer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident) {
+        //Add check if customer already exists - add to all other facilities
+
+        if (!grid.getItemsAt(xCoordinate, yCoordinate).isEmpty()){
+            throw new RuntimeException("Object Already Exists at this Location");
         }
-        return false;
+        if (validateMaxConnections()){
+            if (validateMaxDistance(xCoordinate, yCoordinate)){
+                Customer customer = substation.getPowerPlant().getPowerCompany().addCustomer(name, xCoordinate, yCoordinate, isCommercialResident, this);
+                customers.put(customer.getAccountId(), customer);
+                return customer;
+            } else {
+                throw new RuntimeException("Customer is too far from Transformer" + this.getMaxConnections());
+            }
+        } else {
+            throw new RuntimeException("Transformer has reached connections limit:" + this.getMaxConnections());
+        }
+    }
+
+    public void customerSubmitMaintanenceRequest(){
+        super.submitMaintenanceRequest(this);
     }
 
     public Money getRecurringMaintenanceCost() {
@@ -32,5 +52,17 @@ public class Transformer extends Facility {
 
     public void setRecurringMaintenanceCost(Money recurringMaintenanceCost) {
         this.recurringMaintenanceCost = recurringMaintenanceCost;
+    }
+
+    public HashMap<String, Customer> getCustomers() {
+        return customers;
+    }
+
+    public Customer getCustomers(String id) {
+        return customers.get(getId());
+    }
+
+    public Substation getSubstation() {
+        return substation;
     }
 }
