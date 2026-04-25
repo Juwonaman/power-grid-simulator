@@ -206,6 +206,19 @@ label {
   margin-top: 1rem;
 }
 
+.config-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  margin: 1.5rem 0;
+}
+
+.config-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
 .button-row {
   display: flex;
   gap: 1rem;
@@ -214,6 +227,29 @@ label {
 
 .button-row button {
   margin: 0;
+}
+
+.substation-select {
+  margin-bottom: 1rem;
+  max-width: 250px;
+}
+
+.billing-summary {
+  background: #f0f9ff;
+  border: 1px solid #3b82f6;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-top: 1.5rem;
+}
+
+.billing-summary h4 {
+  margin-top: 0;
+  color: #1e40af;
+}
+
+.billing-summary p {
+  margin: 0.5rem 0;
+  color: #1f2937;
 }
 
 
@@ -518,6 +554,10 @@ label {
   }
 
   .cards {
+    grid-template-columns: 1fr;
+  }
+
+  .config-layout {
     grid-template-columns: 1fr;
   }
 }

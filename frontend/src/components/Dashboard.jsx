@@ -4,6 +4,8 @@ function Dashboard({ config, gophers, gridData, appendAudit }) {
   const [selectedCompanyId, setSelectedCompanyId] = useState(
     gridData.companies[0] ? String(gridData.companies[0].id) : ""
   );
+  const [selectedSubstationId, setSelectedSubstationId] = useState("");
+  
   const companyPlants = useMemo(
     () =>
       gridData.plants.filter(
@@ -14,17 +16,71 @@ function Dashboard({ config, gophers, gridData, appendAudit }) {
   const [selectedPlantId, setSelectedPlantId] = useState(
     companyPlants[0] ? String(companyPlants[0].id) : ""
   );
+  
   useEffect(() => {
     if (!companyPlants.some((plant) => String(plant.id) === selectedPlantId)) {
       setSelectedPlantId(companyPlants[0] ? String(companyPlants[0].id) : "");
     }
   }, [companyPlants, selectedPlantId]);
-  const latestBillingCycle = gridData.billingCycles[gridData.billingCycles.length - 1];
+  
+  const selectedPlant = useMemo(
+    () => companyPlants.find((plant) => String(plant.id) === selectedPlantId),
+    [companyPlants, selectedPlantId]
+  );
+  
+  const selectedSubstations = selectedPlant
+    ? gridData.substations.filter((entry) => entry.sourcePlantId === selectedPlant.id)
+    : [];
+  
+  useEffect(() => {
+    if (selectedSubstations.length > 0 && !selectedSubstationId) {
+      setSelectedSubstationId(String(selectedSubstations[0].id));
+    }
+  }, [selectedSubstations, selectedSubstationId]);
+
+  const selectedSubstation = gridData.substations.find(
+    (s) => String(s.id) === selectedSubstationId
+  );
+
+  const selectedSubstationTransformers = selectedSubstation
+    ? gridData.transformers.filter((t) => t.sourceSubstationId === selectedSubstation.id)
+    : [];
+
+  const selectedSubstationCustomers = gridData.customers.filter((c) =>
+    selectedSubstationTransformers.some((t) => t.id === c.transformerId)
+  );
+
+  const selectedPlantTransformers = selectedPlant
+    ? gridData.transformers.filter((t) => {
+        const substation = gridData.substations.find((s) => s.id === t.sourceSubstationId);
+        return substation?.sourcePlantId === selectedPlant.id;
+      })
+    : [];
+
+  const selectedPlantCustomers = selectedPlant
+    ? gridData.customers.filter((c) => {
+        const transformer = gridData.transformers.find((t) => t.id === c.transformerId);
+        const substation = gridData.substations.find((s) => s.id === transformer?.sourceSubstationId);
+        return substation?.sourcePlantId === selectedPlant.id;
+      })
+    : [];
+
+  const companyCustomers = gridData.customers.filter((customer) => {
+    const transformer = gridData.transformers.find((t) => t.id === customer.transformerId);
+    const substation = gridData.substations.find((s) => s.id === transformer?.sourceSubstationId);
+    const plant = gridData.plants.find((p) => p.id === substation?.sourcePlantId);
+    return String(plant?.companyId) === selectedCompanyId;
+  });
+
+  const selectedCompany = gridData.companies.find((c) => String(c.id) === selectedCompanyId);
+  const companyBillingCycle = gridData.billingCycles[gridData.billingCycles.length - 1];
+
   const failedFacilities = [
     ...gridData.plants,
     ...gridData.substations,
     ...gridData.transformers,
   ].filter((facility) => facility.health === 0);
+  
   const customersByTransformer = gridData.customers.reduce((accumulator, customer) => {
     if (!accumulator[customer.transformerId]) {
       accumulator[customer.transformerId] = [];
@@ -48,37 +104,26 @@ function Dashboard({ config, gophers, gridData, appendAudit }) {
     accumulator[substation.sourcePlantId].push(substation);
     return accumulator;
   }, {});
+  
   const allFacilities = [
     ...gridData.plants.map((entry) => ({ ...entry, type: "Plant" })),
     ...gridData.substations.map((entry) => ({ ...entry, type: "Substation" })),
     ...gridData.transformers.map((entry) => ({ ...entry, type: "Transformer" })),
   ];
+  
   const getHealthStatus = (health) => {
     if (health === 100) return "Healthy";
     if (health >= 70) return "Degraded";
     if (health > 0) return "Damaged";
     return "Failed";
   };
+  
   const damagedFacilities = allFacilities.filter((entry) => entry.health < 100);
 
   const handleRunBillingCycle = () => {
-    appendAudit("admin", "Ran billing cycle for all customers");
-    alert("Billing cycle executed. All customers marked as paid.");
+    appendAudit("admin", `Ran billing cycle for ${selectedCompany?.longName}`);
+    alert(`Billing cycle executed for ${selectedCompany?.longName}`);
   };
-
-  const selectedPlant = useMemo(
-    () => companyPlants.find((plant) => String(plant.id) === selectedPlantId),
-    [companyPlants, selectedPlantId]
-  );
-  const selectedSubstations = selectedPlant
-    ? gridData.substations.filter((entry) => entry.sourcePlantId === selectedPlant.id)
-    : [];
-  const selectedTransformers = gridData.transformers.filter((entry) =>
-    selectedSubstations.some((substation) => substation.id === entry.sourceSubstationId)
-  );
-  const selectedCustomers = gridData.customers.filter((entry) =>
-    selectedTransformers.some((transformer) => transformer.id === entry.transformerId)
-  );
 
   return (
     <div>
@@ -104,9 +149,9 @@ function Dashboard({ config, gophers, gridData, appendAudit }) {
 
         <div className="card">
           <h3>Financials</h3>
-          <p>Latest revenue: ${latestBillingCycle.totalRevenue}</p>
-          <p>Maintenance costs: ${latestBillingCycle.totalMaintenanceCost}</p>
-          <p>Generation costs: ${latestBillingCycle.totalGenerationCost}</p>
+          <p>Latest revenue: ${companyBillingCycle?.totalRevenue || 0}</p>
+          <p>Maintenance costs: ${companyBillingCycle?.totalMaintenanceCost || 0}</p>
+          <p>Generation costs: ${companyBillingCycle?.totalGenerationCost || 0}</p>
         </div>
       </div>
 
@@ -142,8 +187,8 @@ function Dashboard({ config, gophers, gridData, appendAudit }) {
               <h4>{selectedPlant.name}</h4>
               <p>Health: {selectedPlant.health}% {getHealthStatus(selectedPlant.health)}</p>
               <p>Substations: {selectedSubstations.length}</p>
-              <p>Transformers: {selectedTransformers.length}</p>
-              <p>Customers: {selectedCustomers.length}</p>
+              <p>Transformers: {selectedPlantTransformers.length}</p>
+              <p>Customers: {selectedPlantCustomers.length}</p>
             </div>
           ) : (
             <p>No plant under selected company.</p>
@@ -154,36 +199,48 @@ function Dashboard({ config, gophers, gridData, appendAudit }) {
           <h3>Grid Relationship View</h3>
           {!selectedPlant ? (
             <p>Select a plant to view relationships.</p>
+          ) : selectedSubstations.length === 0 ? (
+            <p>No substations for this plant.</p>
           ) : (
-            <ul className="tree">
-              <li key={selectedPlant.id}>
-                <strong>{selectedPlant.name}</strong> - {selectedPlant.health}%{" "}
-                {getHealthStatus(selectedPlant.health)}
-                <ul>
-                  {(substationsByPlant[selectedPlant.id] || []).map((substation) => (
-                    <li key={substation.id}>
-                      Substation: {substation.name} - {substation.health}%{" "}
-                      {getHealthStatus(substation.health)}
-                      <ul>
-                        {(transformersBySubstation[substation.id] || []).map((transformer) => (
-                          <li key={transformer.id}>
-                            Transformer: {transformer.name} - {transformer.health}%{" "}
-                            {getHealthStatus(transformer.health)}
-                            <ul>
-                              {(customersByTransformer[transformer.id] || []).map((customer) => (
-                                <li key={customer.id}>
-                                  Customer: {customer.name} ({customer.type}) - bill ${customer.billDue.toFixed(1)}
-                                </li>
-                              ))}
-                            </ul>
-                          </li>
-                        ))}
-                      </ul>
-                    </li>
-                  ))}
+            <div>
+              <label htmlFor="substationSelect">Select Substation:</label>
+              <select
+                id="substationSelect"
+                value={selectedSubstationId}
+                onChange={(event) => setSelectedSubstationId(event.target.value)}
+                className="substation-select"
+              >
+                {selectedSubstations.map((substation) => (
+                  <option key={substation.id} value={substation.id}>
+                    {substation.name}
+                  </option>
+                ))}
+              </select>
+
+              {selectedSubstation && (
+                <ul className="tree">
+                  <li>
+                    <strong>{selectedSubstation.name}</strong> - {selectedSubstation.health}%{" "}
+                    {getHealthStatus(selectedSubstation.health)}
+                    <ul>
+                      {selectedSubstationTransformers.map((transformer) => (
+                        <li key={transformer.id}>
+                          Transformer: {transformer.name} - {transformer.health}%{" "}
+                          {getHealthStatus(transformer.health)}
+                          <ul>
+                            {(customersByTransformer[transformer.id] || []).map((customer) => (
+                              <li key={customer.id}>
+                                Customer: {customer.name} ({customer.type}) - bill ${customer.billDue.toFixed(1)}
+                              </li>
+                            ))}
+                          </ul>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
                 </ul>
-              </li>
-            </ul>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -203,7 +260,7 @@ function Dashboard({ config, gophers, gridData, appendAudit }) {
       </div>
 
       <div className="card billing-section">
-        <h3>Billing Cycle Management</h3>
+        <h3>Billing Cycle Management - {selectedCompany?.shortName || "Select Company"}</h3>
         <button onClick={handleRunBillingCycle} className="billing-button">Run Billing Cycle</button>
         
         <h4>Customer Billing Status</h4>
@@ -217,16 +274,31 @@ function Dashboard({ config, gophers, gridData, appendAudit }) {
             </tr>
           </thead>
           <tbody>
-            {gridData.customers.map((customer) => (
-              <tr key={customer.id}>
-                <td>{customer.name}</td>
-                <td>{customer.usage} kWh</td>
-                <td>${customer.billDue.toFixed(2)}</td>
-                <td>{customer.paid ? "Yes" : "No"}</td>
+            {companyCustomers.length === 0 ? (
+              <tr>
+                <td colSpan="4">No customers for this company.</td>
               </tr>
-            ))}
+            ) : (
+              companyCustomers.map((customer) => (
+                <tr key={customer.id}>
+                  <td>{customer.name}</td>
+                  <td>{customer.usage} kWh</td>
+                  <td>${customer.billDue.toFixed(2)}</td>
+                  <td>{customer.paid ? "Yes" : "No"}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
+        {companyBillingCycle && (
+          <div className="billing-summary">
+            <h4>Billing Period Summary</h4>
+            <p>Period: {companyBillingCycle.startDate} to {companyBillingCycle.endDate}</p>
+            <p>Total Revenue: ${companyBillingCycle.totalRevenue}</p>
+            <p>Maintenance Cost: ${companyBillingCycle.totalMaintenanceCost}</p>
+            <p>Generation Cost: ${companyBillingCycle.totalGenerationCost}</p>
+          </div>
+        )}
       </div>
 
     </div>

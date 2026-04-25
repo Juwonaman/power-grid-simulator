@@ -22,7 +22,6 @@ function MaintenanceIssues({ issues, appendAudit }) {
   return (
     <div>
       <h1>Maintenance Issues</h1>
-      <p>Dedicated review page for facility issues.</p>
       <table className="data-table">
         <thead>
           <tr>
