@@ -234,6 +234,11 @@ label {
   max-width: 250px;
 }
 
+.company-select {
+  margin-bottom: 1rem;
+  max-width: 300px;
+}
+
 .billing-summary {
   background: #f0f9ff;
   border: 1px solid #3b82f6;

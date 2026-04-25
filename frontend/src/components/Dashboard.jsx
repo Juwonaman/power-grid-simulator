@@ -9,6 +9,15 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
   const [selectedPlantId, setSelectedPlantId] = useState("");
   const [selectedSubstationId, setSelectedSubstationId] = useState("");
   const [selectedTransformerId, setSelectedTransformerId] = useState("");
+  const [selectedFinancialsCompanyId, setSelectedFinancialsCompanyId] = useState(
+    gridData.companies[0] ? String(gridData.companies[0].id) : ""
+  );
+  const [selectedBillingCompanyId, setSelectedBillingCompanyId] = useState(
+    gridData.companies[0] ? String(gridData.companies[0].id) : ""
+  );
+  const [selectedFacilitiesCompanyId, setSelectedFacilitiesCompanyId] = useState(
+    gridData.companies[0] ? String(gridData.companies[0].id) : ""
+  );
 
   const companyPlants = useMemo(
     () =>
@@ -118,8 +127,88 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
     (company) => String(company.id) === selectedCompanyId
   );
 
+  const financialsCompany = gridData.companies.find(
+    (company) => String(company.id) === selectedFinancialsCompanyId
+  );
+
+  const billingCompany = gridData.companies.find(
+    (company) => String(company.id) === selectedBillingCompanyId
+  );
+
+  const facilitiesCompany = gridData.companies.find(
+    (company) => String(company.id) === selectedFacilitiesCompanyId
+  );
+
   const companyBillingCycle =
     gridData.billingCycles[gridData.billingCycles.length - 1];
+
+  // Calculate financials for selected financials company
+  const financialsCompanyCustomers = gridData.customers.filter((customer) => {
+    const transformer = gridData.transformers.find(
+      (t) => t.id === customer.transformerId
+    );
+    const substation = gridData.substations.find(
+      (s) => s.id === transformer?.sourceSubstationId
+    );
+    const plant = gridData.plants.find((p) => p.id === substation?.sourcePlantId);
+    return String(plant?.companyId) === selectedFinancialsCompanyId;
+  });
+
+  const financialMetrics = useMemo(() => {
+    const totalRevenue = financialsCompanyCustomers.reduce(
+      (sum, customer) => sum + (customer.billDue || 0),
+      0
+    );
+    const totalCustomers = financialsCompanyCustomers.length;
+    const avgCustomerBill = totalCustomers > 0 ? totalRevenue / totalCustomers : 0;
+    const totalMaintenanceCost = companyBillingCycle?.totalMaintenanceCost || 0;
+    const totalGenerationCost = companyBillingCycle?.totalGenerationCost || 0;
+    return {
+      totalRevenue,
+      totalMaintenanceCost,
+      totalGenerationCost,
+      totalCustomers,
+      avgCustomerBill,
+    };
+  }, [financialsCompanyCustomers, companyBillingCycle]);
+
+  // Get customers for selected billing company
+  const billingCompanyCustomers = gridData.customers.filter((customer) => {
+    const transformer = gridData.transformers.find(
+      (t) => t.id === customer.transformerId
+    );
+    const substation = gridData.substations.find(
+      (s) => s.id === transformer?.sourceSubstationId
+    );
+    const plant = gridData.plants.find((p) => p.id === substation?.sourcePlantId);
+    return String(plant?.companyId) === selectedBillingCompanyId;
+  });
+
+  // Get facilities for selected facilities company
+  const facilitiesCompanyFacilities = useMemo(() => {
+    const plants = gridData.plants
+      .filter((plant) => String(plant.companyId) === selectedFacilitiesCompanyId)
+      .map((entry) => ({ ...entry, type: "Plant" }));
+    
+    const substations = gridData.substations
+      .filter((substation) => {
+        const plant = gridData.plants.find((p) => p.id === substation.sourcePlantId);
+        return String(plant?.companyId) === selectedFacilitiesCompanyId;
+      })
+      .map((entry) => ({ ...entry, type: "Substation" }));
+    
+    const transformers = gridData.transformers
+      .filter((transformer) => {
+        const substation = gridData.substations.find(
+          (s) => s.id === transformer.sourceSubstationId
+        );
+        const plant = gridData.plants.find((p) => p.id === substation?.sourcePlantId);
+        return String(plant?.companyId) === selectedFacilitiesCompanyId;
+      })
+      .map((entry) => ({ ...entry, type: "Transformer" }));
+    
+    return [...plants, ...substations, ...transformers];
+  }, [gridData.plants, gridData.substations, gridData.transformers, selectedFacilitiesCompanyId]);
 
   const failedFacilities = [
     ...gridData.plants,
@@ -177,9 +266,21 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
 
         <div className="card">
           <h3>Financials</h3>
-          <p>Latest revenue: ${companyBillingCycle?.totalRevenue || 0}</p>
-          <p>Maintenance costs: ${companyBillingCycle?.totalMaintenanceCost || 0}</p>
-          <p>Generation costs: ${companyBillingCycle?.totalGenerationCost || 0}</p>
+          <select
+            value={selectedFinancialsCompanyId}
+            onChange={(event) => setSelectedFinancialsCompanyId(event.target.value)}
+            className="company-select"
+          >
+            {gridData.companies.map((company) => (
+              <option key={company.id} value={company.id}>
+                {company.longName}
+              </option>
+            ))}
+          </select>
+          <p>Latest revenue: ${financialMetrics.totalRevenue.toFixed(2)}</p>
+          <p>Maintenance costs: ${financialMetrics.totalMaintenanceCost.toFixed(2)}</p>
+          <p>Generation costs: ${financialMetrics.totalGenerationCost.toFixed(2)}</p>
+          <p>Total customers: {financialMetrics.totalCustomers}</p>
         </div>
       </div>
 
@@ -315,10 +416,19 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
         </div>
       </div>
       <div className="card billing-section">
-        <h3>
-          Billing Management -{" "}
-          {selectedCompany?.shortName || "Select Company"}
-        </h3>
+        <h3>Billing Management</h3>
+        
+        <select
+          value={selectedBillingCompanyId}
+          onChange={(event) => setSelectedBillingCompanyId(event.target.value)}
+          className="company-select"
+        >
+          {gridData.companies.map((company) => (
+            <option key={company.id} value={company.id}>
+              {company.longName}
+            </option>
+          ))}
+        </select>
 
         <h4>Customer Billing Status</h4>
 
@@ -333,12 +443,12 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
           </thead>
 
           <tbody>
-            {companyCustomers.length === 0 ? (
+            {billingCompanyCustomers.length === 0 ? (
               <tr>
                 <td colSpan="4">No customers for this company.</td>
               </tr>
             ) : (
-              companyCustomers.map((customer) => (
+              billingCompanyCustomers.map((customer) => (
                 <tr key={customer.id}>
                   <td>{customer.name}</td>
                   <td>{customer.usage} kWh</td>
@@ -349,6 +459,38 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
             )}
           </tbody>
         </table>
+      </div>
+
+      <div className="card">
+        <h3>All Facilities Status</h3>
+        
+        <select
+          value={selectedFacilitiesCompanyId}
+          onChange={(event) => setSelectedFacilitiesCompanyId(event.target.value)}
+          className="company-select"
+        >
+          {gridData.companies.map((company) => (
+            <option key={company.id} value={company.id}>
+              {company.longName}
+            </option>
+          ))}
+        </select>
+
+        <ul className="facility-list">
+          {facilitiesCompanyFacilities.map((facility) => (
+            <li key={`${facility.type}-${facility.id}`}>
+              <span className="facility-name">{facility.name}</span>
+              <span
+                className={`health-indicator health-${Math.max(
+                  0,
+                  Math.min(100, facility.health)
+                )}`}
+              >
+                {facility.health}%
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
