@@ -2,8 +2,8 @@ import React, { useState } from "react";
 
 const EMPLOYEE_OPTIONS = ["John Smith", "Jane Doe", "Mike Johnson", "Sarah Williams"];
 
-function MaintenanceIssues({ issues, appendAudit }) {
-  const [assignedEmployees, setAssignedEmployees] = useState({});
+function MaintenanceIssues({ issues = [], allFacilities = [], appendAudit }) {
+    const [assignedEmployees, setAssignedEmployees] = useState({});
 
   const markResolved = (issueId) => {
     appendAudit("operator", `Reviewed maintenance issue #${issueId} (frontend placeholder)`);
@@ -59,13 +59,33 @@ function MaintenanceIssues({ issues, appendAudit }) {
                 </select>
               </td>
               <td>
-                <button onClick={() => markResolved(issue.id)}>Review</button>
+                <button onClick={() => markResolved(issue.id)}>Assign</button>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+      <div className="card">
+        <h3>All Facilities Status</h3>
+
+        <ul className="facility-list">
+          {allFacilities.map((facility) => (
+            <li key={`${facility.type}-${facility.id}`}>
+              <span className="facility-name">{facility.name}</span>
+              <span
+                className={`health-indicator health-${Math.max(
+                  0,
+                  Math.min(100, facility.health)
+                )}`}
+              >
+                {facility.health}%
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
+    
   );
 }
 export default MaintenanceIssues;

@@ -26,9 +26,9 @@ const DEFAULT_CONFIG = {
   // Initial Setup
   numberOfCompanies: 1,
   plantsPerCompany: 2,
-  substationsPerCompany: 3,
-  transformersPerCompany: 4,
-  customersPerCompany: 5,
+  substationsPerPlant: 3,
+  transformersPerSubstation: 4,
+  customersPerPlant: 5,
   employeesPerCompany: 4,
 };
 
@@ -71,7 +71,7 @@ const generateGridData = (config) => {
   // Generate substations for each plant
   const substationNames = ["Substation A", "Substation B", "Substation C", "Substation D", "Substation E"];
   plants.forEach(plant => {
-    for (let i = 1; i <= config.substationsPerCompany; i++) {
+    for (let i = 1; i <= config.substationsPerPlant; i++) {
       substations.push({
         id: nextId++,
         sourcePlantId: plant.id,
@@ -86,7 +86,7 @@ const generateGridData = (config) => {
   // Generate transformers for each substation
   const transformerNames = ["Transformer A1", "Transformer B1", "Transformer C1", "Transformer D1", "Transformer E1"];
   substations.forEach(substation => {
-    for (let i = 1; i <= config.transformersPerCompany; i++) {
+    for (let i = 1; i <= config.transformersPerSubstation; i++) {
       transformers.push({
         id: nextId++,
         sourceSubstationId: substation.id,
@@ -99,28 +99,50 @@ const generateGridData = (config) => {
   });
   
   // Generate customers for each transformer
-  const customerNames = [
-    "Smith Family", "Ravi Family", "Apex Grocery", "Lumen Cafe", "Liu Family",
-    "Johnson Family", "Patel Family", "Corner Store", "Coffee Shop", "Wilson Family"
-  ];
-  transformers.forEach(transformer => {
-    for (let i = 1; i <= config.customersPerCompany; i++) {
-      const isResidential = Math.random() > 0.3;
-      const usage = isResidential ? Math.random() * 1000 + 500 : Math.random() * 3000 + 2000;
-      const rate = isResidential ? config.residentialRate : config.commercialRate;
-      const customerIndex = (nextId - 1) % customerNames.length;
-      
-      customers.push({
-        id: nextId++,
-        name: customerNames[customerIndex],
-        type: isResidential ? "residential" : "commercial",
-        transformerId: transformer.id,
-        billDue: usage * rate,
-        usage: Math.round(usage),
-        paid: false,
-      });
-    }
-  });
+  // Generate customers for each plant
+const customerNames = [
+  "Smith Family", "Ravi Family", "Apex Grocery", "Lumen Cafe", "Liu Family",
+  "Johnson Family", "Patel Family", "Corner Store", "Coffee Shop", "Wilson Family"
+];
+
+plants.forEach((plant) => {
+  const plantSubstations = substations.filter(
+    (s) => s.sourcePlantId === plant.id
+  );
+
+  const plantTransformers = transformers.filter((t) =>
+    plantSubstations.some((s) => s.id === t.sourceSubstationId)
+  );
+
+  if (plantTransformers.length === 0) {
+    return;
+  }
+
+  for (let i = 1; i <= config.customersPerPlant; i++) {
+    const transformer = plantTransformers[(i - 1) % plantTransformers.length];
+
+    const isResidential = Math.random() > 0.3;
+    const usage = isResidential
+      ? Math.random() * 1000 + 500
+      : Math.random() * 3000 + 2000;
+
+    const rate = isResidential
+      ? config.residentialRate
+      : config.commercialRate;
+
+    const customerIndex = (nextId - 1) % customerNames.length;
+
+    customers.push({
+      id: nextId++,
+      name: customerNames[customerIndex],
+      type: isResidential ? "residential" : "commercial",
+      transformerId: transformer.id,
+      billDue: usage * rate,
+      usage: Math.round(usage),
+      paid: false,
+    });
+  }
+});
   
   return {
     companies,
@@ -235,7 +257,7 @@ function App() {
   useEffect(() => {
     setGridData(generateGridData(config));
     appendAudit("admin", "Grid data regenerated based on configuration");
-  }, [config.numberOfCompanies, config.plantsPerCompany, config.substationsPerCompany, config.transformersPerCompany, config.customersPerCompany, config.employeesPerCompany, config.residentialRate, config.commercialRate]);
+  }, [config.numberOfCompanies, config.plantsPerCompany, config.substationsPerPlant, config.transformersPerSubstation, config.customersPerPlant, config.employeesPerCompany, config.residentialRate, config.commercialRate]);
 
   useEffect(() => {
     localStorage.setItem("grid-gophers", JSON.stringify(gophers));
@@ -313,9 +335,14 @@ function App() {
         case "maintenance":
         return (
           <MaintenanceIssues
-            issues={gridData.maintenanceIssues}
-            appendAudit={appendAudit}
-          />
+  issues={gridData.maintenanceIssues}
+  allFacilities={[
+    ...gridData.plants.map((plant) => ({ ...plant, type: "Plant" })),
+    ...gridData.substations.map((substation) => ({ ...substation, type: "Substation" })),
+    ...gridData.transformers.map((transformer) => ({ ...transformer, type: "Transformer" })),
+  ]}
+  appendAudit={appendAudit}
+/>
         );
       case "gophers":
         return (

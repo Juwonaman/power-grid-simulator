@@ -19,9 +19,9 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit }) {
       commercialRate: Number(config.commercialRate),
       numberOfCompanies: Number(config.numberOfCompanies),
       plantsPerCompany: Number(config.plantsPerCompany),
-      substationsPerCompany: Number(config.substationsPerCompany),
-      transformersPerCompany: Number(config.transformersPerCompany),
-      customersPerCompany: Number(config.customersPerCompany),
+      substationsPerPlant: Number(config.substationsPerPlant),
+      transformersPerSubstation: Number(config.transformersPerSubstation),
+      customersPerPlant: Number(config.customersPerPlant),
       employeesPerCompany: Number(config.employeesPerCompany),
     };
 
@@ -89,7 +89,9 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit }) {
                 onChange={handleChange}
               />
 
-              <label htmlFor="gopherDamageLikelihood">Gopher Damage Likelihood: {(config.gopherDamageLikelihood || 0).toFixed(2)}</label>
+<label htmlFor="gopherDamageLikelihood">
+  Gopher Damage Likelihood: {Number(config.gopherDamageLikelihood || 0).toFixed(2)}
+</label>
               <input
                 id="gopherDamageLikelihood"
                 name="gopherDamageLikelihood"
@@ -176,7 +178,7 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit }) {
         <div className="config-column">
           {/* Initial Setup */}
           <div className="config-section">
-            <h2>Initial Setup</h2>
+            <h2>Company Setup</h2>
             <div className="form-grid">
               <label htmlFor="numberOfCompanies">Number of Companies: {config.numberOfCompanies}</label>
               <input
@@ -196,30 +198,30 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit }) {
                 onChange={handleChange}
               />
 
-              <label htmlFor="substationsPerCompany">Substations Per Company: {config.substationsPerCompany}</label>
+              <label htmlFor="substationsPerPlant">Substations Per Plant: {config.substationsPerPlant}</label>
               <input
-                id="substationsPerCompany"
-                name="substationsPerCompany"
+                id="substationsPerPlant"
+                name="substationsPerPlant"
                 type="number"
-                value={config.substationsPerCompany}
+                value={config.substationsPerPlant}
                 onChange={handleChange}
               />
 
-              <label htmlFor="transformersPerCompany">Transformers Per Company: {config.transformersPerCompany}</label>
+              <label htmlFor="transformersPerSubstation">Transformers Per Substations: {config.transformersPerSubstation}</label>
               <input
-                id="transformersPerCompany"
-                name="transformersPerCompany"
+                id="transformersPerSubstation"
+                name="transformersPerSubstation"
                 type="number"
-                value={config.transformersPerCompany}
+                value={config.transformersPerSubstation}
                 onChange={handleChange}
               />
 
-              <label htmlFor="customersPerCompany">Customers Per Company: {config.customersPerCompany}</label>
+              <label htmlFor="customersPerPlant">Customers Per Plants: {config.customersPerPlant}</label>
               <input
-                id="customersPerCompany"
-                name="customersPerCompany"
+                id="customersPerPlant"
+                name="customersPerPlant"
                 type="number"
-                value={config.customersPerCompany}
+                value={config.customersPerPlant}
                 onChange={handleChange}
               />
 
