@@ -19,6 +19,7 @@ public class PowerPlant extends Facility {
         this.powerProductionCost = powerProductionCost;
         this.powerCompany = powerCompany;
         this.totalPowerGeneratedPerBillingCycle = new HashMap<>();
+        this.substations = new HashMap<>();
     }
 
     public Money getPowerProductionCost() {
@@ -31,7 +32,7 @@ public class PowerPlant extends Facility {
 
     @Override
     boolean validateMaxConnections() {
-        return substations.size() <= this.maxConnections;
+        return substations.size() < this.maxConnections;
     }
 
 
@@ -42,7 +43,7 @@ public class PowerPlant extends Facility {
                                           int maxConnections,
                                           Money recurringMaintenanceCost){
 
-        if (grid.isValidPosition(xCoordinate, yCoordinate)){
+        if (!grid.isValidPosition(xCoordinate, yCoordinate)){
             throw new RuntimeException("Not a valid Grid location");
         }
 

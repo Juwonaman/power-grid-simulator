@@ -18,7 +18,6 @@ public class PowerGridConfig {
     public static int CRUCIAL_MIN_REPAIR_HOURS = 24;
     public static int CRUCIAL_MAX_REPAIR_HOURS = 72;
 
-
     public static int LOW_MIN_MATERIAL_COST = 25;
     public static int LOW_MAX_MATERIAL_COST = 100;
     public static int MEDIUM_MIN_MATERIAL_COST = 100;
@@ -27,7 +26,6 @@ public class PowerGridConfig {
     public static int HIGH_MAX_MATERIAL_COST = 2000;
     public static int CRUCIAL_MIN_MATERIAL_COST = 2000;
     public static int CRUCIAL_MAX_MATERIAL_COST = 10000;
-
 
     public static int MAX_SUBSTATION_DISTANCE = 100;
     public static int MAX_TRANSFORMER_DISTANCE = 100;

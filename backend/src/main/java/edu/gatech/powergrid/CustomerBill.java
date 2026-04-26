@@ -63,29 +63,67 @@ public class CustomerBill {
         return billingCycle;
     }
 
-    public void calculatePowerUsageCost(){
+    public void calculatePowerUsageCost() {
         Date startDate = this.billingCycle.getStartDate();
         Date endDate = this.billingCycle.getEndDate();
-        Money companyRate = this.billingCycle.getPowerCompany().getStandardRate(this.customer.isCommercialResident());
 
-        long numDays = TimeUnit.MILLISECONDS.toDays(endDate.getTime() - startDate.getTime());
-        this.customerPowerUsage = this.customer.getPowerUsagePerDay() * numDays;
+        Money companyRate = this.billingCycle
+                .getPowerCompany()
+                .getStandardRate(this.customer.isCommercialResident());
 
+        long billingCycleHours = TimeUnit.MILLISECONDS.toHours(
+                endDate.getTime() - startDate.getTime()
+        );
+
+        double outageHours = calculateOutageHoursForCustomer();
+
+        double poweredHours = Math.max(0, billingCycleHours - outageHours);
+        double poweredDays = poweredHours / 24.0;
+
+        this.customerPowerUsage = this.customer.getPowerUsagePerDay() * poweredDays;
         this.powerUsageCost = companyRate.multiply(customerPowerUsage);
     }
 
-    public void calculateMaintenanceCost(){
+    public void calculateMaintenanceCost() {
         Money recurringMaintenanceCost = Money.of(0.0, "USD");
-        for (Substation substation: this.billingCycle.getPowerCompany().getSubstations()){
-            recurringMaintenanceCost.add(substation.getRecurringMaintenanceCost());
+
+        for (Substation substation : this.billingCycle.getPowerCompany().getSubstations()) {
+            recurringMaintenanceCost = recurringMaintenanceCost.add(
+                    substation.getRecurringMaintenanceCost()
+            );
         }
 
-        for (Transformer transformer: this.billingCycle.getPowerCompany().getTransformers()){
-            recurringMaintenanceCost.add(transformer.getRecurringMaintenanceCost());
+        for (Transformer transformer : this.billingCycle.getPowerCompany().getTransformers()) {
+            recurringMaintenanceCost = recurringMaintenanceCost.add(
+                    transformer.getRecurringMaintenanceCost()
+            );
         }
 
         int totalCustomersCount = this.billingCycle.getPowerCompany().getCustomers().size();
         this.maintenanceCost = recurringMaintenanceCost.divide(totalCustomersCount);
+    }
+
+    private double calculateOutageHoursForCustomer() {
+        double outageHours = 0;
+
+        Transformer customerTransformer = customer.getTransformer();
+        Substation customerSubstation = customerTransformer.getSubstation();
+        PowerPlant customerPowerPlant = customerSubstation.getPowerPlant();
+
+        for (MaintenanceIssue issue : billingCycle.getPowerCompany().getMaintenanceIssues()) {
+            Facility issueFacility = issue.getFacility();
+
+            boolean affectsCustomer =
+                    issueFacility == customerTransformer ||
+                            issueFacility == customerSubstation ||
+                            issueFacility == customerPowerPlant;
+
+            if (affectsCustomer) {
+                outageHours += issue.getHourlyRequirement();
+            }
+        }
+
+        return outageHours;
     }
 
     public void calculateAmountDue(){

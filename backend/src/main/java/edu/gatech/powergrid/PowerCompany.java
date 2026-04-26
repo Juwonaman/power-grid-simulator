@@ -168,26 +168,26 @@ public class PowerCompany {
         Money combinedEmployeeCosts = Money.of(0, "USD");
 
         for (PowerPlant powerPlant : this.getPowerPlants()){
-            combinedInitialBuildCosts.add(powerPlant.getInitialBuildingCost());
+            combinedInitialBuildCosts = combinedInitialBuildCosts.add(powerPlant.getInitialBuildingCost());
 
             for(Double powerProduction : powerPlant.getTotalPowerGeneratedPerBillingCycle().values()){
-                combinedPowerProductionCosts.add(powerPlant.getPowerProductionCost().multiply(powerProduction));
+                combinedPowerProductionCosts = combinedPowerProductionCosts.add(powerPlant.getPowerProductionCost().multiply(powerProduction));
             }
         }
         for (Substation substation : this.getSubstations()){
-            combinedInitialBuildCosts.add(substation.getInitialBuildingCost());
-            combinedMaintenanceCosts.add(substation.getRecurringMaintenanceCost());
+            combinedInitialBuildCosts = combinedInitialBuildCosts.add(substation.getInitialBuildingCost());
+            combinedMaintenanceCosts = combinedMaintenanceCosts.add(substation.getRecurringMaintenanceCost());
         }
         for (Transformer transformer : this.getTransformers()){
-            combinedInitialBuildCosts.add(transformer.getInitialBuildingCost());
-            combinedMaintenanceCosts.add(transformer.getRecurringMaintenanceCost());
+            combinedInitialBuildCosts = combinedInitialBuildCosts.add(transformer.getInitialBuildingCost());
+            combinedInitialBuildCosts = combinedMaintenanceCosts.add(transformer.getRecurringMaintenanceCost());
         }
 
         for (MaintenanceIssue maintenanceIssue : maintenanceIssues.values()){
-            combinedEmployeeCosts.add(maintenanceIssue.getAmountDue());
+            combinedEmployeeCosts = combinedEmployeeCosts.add(maintenanceIssue.getAmountDue());
         }
 
-        this.totalCosts = combinedInitialBuildCosts.add(combinedPowerProductionCosts).add(combinedMaintenanceCosts);
+        this.totalCosts = combinedInitialBuildCosts.add(combinedPowerProductionCosts).add(combinedMaintenanceCosts).add(combinedEmployeeCosts);
     }
 
     public MaintenanceIssue createMaintenanceIssue(SeverityLevel severityLevel, Facility facility, String description){

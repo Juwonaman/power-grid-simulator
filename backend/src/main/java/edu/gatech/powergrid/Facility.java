@@ -27,7 +27,7 @@ abstract class Facility {
         this.maxConnections = maxConnections;
     }
 
-    abstract PowerCompany getPowerCompany();
+    public abstract PowerCompany getPowerCompany();
 
     public String getId() {
         return id;

@@ -2,10 +2,11 @@ package edu.gatech.powergrid;
 
 import org.javamoney.moneta.Money;
 
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Random;
+
 
 public class PowerGridApplication {
 
@@ -17,8 +18,16 @@ public class PowerGridApplication {
         return powerCompanies;
     }
 
-    public PowerCompany getPowerCompanies(String longName) {
-        return powerCompanies.get(longName);
+    public PowerCompany getPowerCompanies(String shortName) {
+        return powerCompanies.get(shortName);
+    }
+
+    public List<Gopher> getGophers() {
+        return new ArrayList<>(gophers.values());
+    }
+
+    public Gopher getGophers(String name) {
+        return gophers.get(name);
     }
 
     public Employee getEmployees(String id) {
@@ -39,7 +48,7 @@ public class PowerGridApplication {
         }
 
         PowerCompany powerCompany = new PowerCompany(longName, shortName, commercialRate, residentialRate);
-        powerCompanies.put(powerCompany.getLongName(), powerCompany);
+        powerCompanies.put(powerCompany.getShortName(), powerCompany);
         return powerCompany;
     }
 
@@ -58,7 +67,7 @@ public class PowerGridApplication {
 
         Grid grid = Grid.getInstance();
 
-        if (grid.isValidPosition(xCoordinate, yCoordinate)){
+        if (!grid.isValidPosition(xCoordinate, yCoordinate)){
             throw new RuntimeException("Not a valid Grid location");
         }
 
@@ -68,21 +77,21 @@ public class PowerGridApplication {
 
         Gopher gopher =  new Gopher(name, xCoordinate,yCoordinate, destroyFrequency, severityLevel);
         gophers.put(gopher.getName(), gopher);
-        grid.placeItem(gophers,xCoordinate, yCoordinate);
+        grid.placeItem(gopher,xCoordinate, yCoordinate);
 
         return gopher;
     }
 
     public void startSimulation(int width, int height){
-        Grid grid = Grid.getInstance(width, height);
-    }
-
-    public void reStartSimulation(int width, int height){
-        Grid grid = Grid.getInstance(width, height);
+        Grid.resetInstance(width, height);
 
         this.powerCompanies = new HashMap<>();
         this.employees = new HashMap<>();
         this.gophers = new HashMap<>();
+    }
+
+    public void reStartSimulation(int width, int height){
+        startSimulation(width, height);
     }
 
     public MaintenanceIssue simulateMaintenanceIssue(Facility facility, SeverityLevel severityLevel, String description){

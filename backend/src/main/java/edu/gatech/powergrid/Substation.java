@@ -17,16 +17,17 @@ public class Substation extends Facility {
         super(initialBuildingCost, xCoordinate, yCoordinate, maxDistance, maxConnections);
         this.recurringMaintenanceCost = recurringMaintenanceCost;
         this.powerPlant = powerPlant;
+        this.transformers = new HashMap<>();
     }
 
     @Override
-    PowerCompany getPowerCompany() {
+    public PowerCompany getPowerCompany() {
         return this.powerPlant.getPowerCompany();
     }
 
     @Override
     boolean validateMaxConnections() {
-        return transformers.size() <= this.maxConnections;
+        return transformers.size() < this.maxConnections;
     }
 
     public Transformer buildTransformer(Money initialBuildingCost,
@@ -36,7 +37,7 @@ public class Substation extends Facility {
                                       int maxConnections,
                                       Money recurringMaintenanceCost){
 
-        if (grid.isValidPosition(xCoordinate, yCoordinate)){
+        if (!grid.isValidPosition(xCoordinate, yCoordinate)){
             throw new RuntimeException("Not a valid Grid location");
         }
 

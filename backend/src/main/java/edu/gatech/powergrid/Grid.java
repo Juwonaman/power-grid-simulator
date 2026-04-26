@@ -27,11 +27,8 @@ public class Grid {
         return instance;
     }
 
-    public static Grid getInstance(int width, int height) {
-        if (instance == null) {
-            instance = new Grid(width, height);
-        }
-
+    public static Grid resetInstance(int width, int height) {
+        instance = new Grid(width, height);
         return instance;
     }
 

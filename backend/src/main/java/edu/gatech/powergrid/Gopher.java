@@ -71,7 +71,7 @@ public class Gopher {
 
 
     public void moveGopher(int xCoordinate, int yCoordinate){
-        if (grid.isValidPosition(xCoordinate, yCoordinate)){
+        if (!grid.isValidPosition(xCoordinate, yCoordinate)){
             throw new RuntimeException("Not a valid Grid location");
         }
 

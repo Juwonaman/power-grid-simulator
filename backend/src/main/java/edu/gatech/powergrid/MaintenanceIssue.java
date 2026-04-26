@@ -90,7 +90,7 @@ public class MaintenanceIssue {
         return severityLevel;
     }
 
-    private void assignEmployee(Employee employee){
+    public void assignEmployee(Employee employee){
         if (employee.getPowerCompany().getShortName().equalsIgnoreCase(this.facility.getPowerCompany().getShortName())){
             this.setEmployee(employee);
         }

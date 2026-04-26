@@ -16,22 +16,23 @@ public class Transformer extends Facility {
         super(initialBuildingCost, xCoordinate, yCoordinate, maxDistance, maxConnections);
         this.recurringMaintenanceCost = recurringMaintenanceCost;
         this.substation = substation;
+        this.customers = new HashMap<>();
     }
 
     @Override
-    PowerCompany getPowerCompany() {
+    public PowerCompany getPowerCompany() {
         return this.getSubstation().getPowerCompany();
     }
 
     @Override
     boolean validateMaxConnections() {
-        return customers.size() <= this.maxConnections;
+        return customers.size() < this.maxConnections;
     }
 
     Customer addCustomer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident) {
         //Add check if customer already exists - add to all other facilities
 
-        if (grid.isValidPosition(xCoordinate, yCoordinate)){
+        if (!grid.isValidPosition(xCoordinate, yCoordinate)){
             throw new RuntimeException("Not a valid Grid location");
         }
 
@@ -64,7 +65,7 @@ public class Transformer extends Facility {
     }
 
     public Customer getCustomers(String id) {
-        return customers.get(getId());
+        return customers.get(id);
     }
 
     public Substation getSubstation() {

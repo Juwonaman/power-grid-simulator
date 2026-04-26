@@ -20,6 +20,7 @@ public class BillingCycle {
         this.startDate = startDate;
         this.endDate = endDate;
         this.powerCompany = powerCompany;
+        this.customerBills = new HashMap<>();
     }
 
 
