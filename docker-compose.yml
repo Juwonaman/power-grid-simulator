@@ -31,7 +31,7 @@ services:
         # sleep for 5 seconds to give the db time to boot up
         command: >
             sh -c "sleep 5 &&
-               java -jar /streamingwars/streamingwars-0.0.1-SNAPSHOT.jar"
+            java -jar /streamingwars/powergrid-0.0.1-SNAPSHOT.jar"
 
     # site is the container holding all of the front end code
     site:

@@ -1,5 +1,4 @@
-import React, { useState } from "react";
-
+import React, { useEffect, useState } from "react";
 function GopherControl({
   config,
   gophers,
@@ -10,114 +9,178 @@ function GopherControl({
   facilityHealth,
   appendAudit,
 }) {
-  const [gopher, setGopher] = useState({ x: "", y: "" });
-  const [selectedGopherId, setSelectedGopherId] = useState("");
+const [gopher, setGopher] = useState({
+  name: "",
+  xCoordinate: "",
+  yCoordinate: "",
+  destroyFrequency: 1,
+  severityLevel: "MEDIUM",
+});  const [selectedGopherId, setSelectedGopherId] = useState("");
   const [nextPosition, setNextPosition] = useState({ x: "", y: "" });
+  const API_URL = "http://localhost:8080/api";
+const fetchGophers = async () => {
+  const res = await fetch(`${API_URL}/gophers`);
+  const data = await res.json();
+  setGophers(data);
+};
 
+useEffect(() => {
+  fetchGophers();
+}, []);
   const handleChange = (event) => {
     setGopher({ ...gopher, [event.target.name]: event.target.value });
   };
 
-  const createGopher = () => {
-    if (gopher.x === "" || gopher.y === "") {
-      alert("Both coordinates are required.");
-      return;
-    }
+  const createGopher = async () => {
+  if (gopher.xCoordinate === "" || gopher.yCoordinate === "") {
+    alert("Both coordinates are required.");
+    return;
+  }
 
-    const newGopher = {
-      id: gophers.length + 1,
-      x: Number(gopher.x),
-      y: Number(gopher.y),
-      damageLikelihood: 0.25,
-      movementMode: "manual",
-      active: true,
-      status: "Waiting for movement command",
-    };
-
-    setGophers((previous) => [...previous, newGopher]);
-    appendAudit("operator", `Created gopher #${newGopher.id}`);
-    setGopher({ x: "", y: "" });
+  const payload = {
+    name: gopher.name || `Gopher ${gophers.length + 1}`,
+    xCoordinate: Number(gopher.xCoordinate),
+    yCoordinate: Number(gopher.yCoordinate),
+    destroyFrequency: Number(gopher.destroyFrequency),
+    severityLevel: gopher.severityLevel,
   };
 
-  const moveSelectedGopher = () => {
-    if (!selectedGopherId || nextPosition.x === "" || nextPosition.y === "") {
-      alert("Select a gopher and provide both coordinates.");
-      return;
-    }
+  const res = await fetch(`${API_URL}/gophers`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
 
-    const selected = gophers.find((entry) => entry.id === Number(selectedGopherId));
-    if (selected && selected.active === false) {
-      alert("Selected gopher is deactivated.");
-      return;
-    }
+  if (!res.ok) {
+    alert("Failed to create gopher");
+    return;
+  }
 
-    moveGopher(
-      Number(selectedGopherId),
-      Number(nextPosition.x),
-      Number(nextPosition.y),
-      "manual"
-    );
-    setNextPosition({ x: "", y: "" });
-  };
+  await fetchGophers(); // refresh from backend
 
-  const randomMoveSelectedGopher = () => {
-    if (!selectedGopherId) {
-      alert("Select a gopher first.");
-      return;
-    }
-    const selected = gophers.find((entry) => entry.id === Number(selectedGopherId));
-    if (selected && selected.active === false) {
-      alert("Selected gopher is deactivated.");
-      return;
-    }
+  appendAudit("operator", `Created gopher ${payload.name}`);
 
-    const randomX = Math.floor(Math.random() * 51);
-    const randomY = Math.floor(Math.random() * 51);
-    moveGopher(Number(selectedGopherId), randomX, randomY, "random");
-  };
+  setGopher({
+    name: "",
+    xCoordinate: "",
+    yCoordinate: "",
+    destroyFrequency: 0.25,
+    severityLevel: "MEDIUM",
+  });
+};
+
+  const moveSelectedGopher = async () => {
+  if (!selectedGopherId || nextPosition.x === "" || nextPosition.y === "") {
+    alert("Select a gopher and provide both coordinates.");
+    return;
+  }
+
+  const res = await fetch(`${API_URL}/gophers/${selectedGopherId}/move`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      xCoordinate: Number(nextPosition.x),
+      yCoordinate: Number(nextPosition.y),
+    }),
+  });
+
+  if (!res.ok) {
+    alert("Failed to move gopher.");
+    return;
+  }
+
+  await fetchGophers();
+  appendAudit("operator", `Moved gopher ${selectedGopherId}`);
+  setNextPosition({ x: "", y: "" });
+};
+
+  const randomMoveSelectedGopher = async () => {
+  if (!selectedGopherId) {
+    alert("Select a gopher first.");
+    return;
+  }
+
+  const res = await fetch(`${API_URL}/gophers/${selectedGopherId}/move-random`, {
+    method: "PUT",
+  });
+
+  if (!res.ok) {
+    alert("Failed to randomly move gopher.");
+    return;
+  }
+
+  await fetchGophers();
+  appendAudit("operator", `Randomly moved gopher ${selectedGopherId}`);
+};
+
+const runDamageSimulation = async () => {
+  if (!selectedGopherId) {
+    alert("Select a gopher first.");
+    return;
+  }
+
+  const res = await fetch(`${API_URL}/gophers/${selectedGopherId}/destroy`, {
+    method: "POST",
+  });
+
+  if (!res.ok) {
+    alert("Failed to run damage simulation.");
+    return;
+  }
+
+  await fetchGophers();
+  appendAudit("operator", `Ran damage simulation for gopher ${selectedGopherId}`);
+};
 
   const getDamagedFacilities = (gopher) =>
-    gopher.active === false
-      ? []
-      : facilityHealth.filter((facility) => {
-      const distance = Math.hypot(facility.x - gopher.x, facility.y - gopher.y);
-      return distance <= Number(config.maxDamageRange);
-    });
+  facilityHealth.filter((facility) => {
+    const distance = Math.hypot(
+      facility.x - gopher.xCoordinate,
+      facility.y - gopher.yCoordinate
+    );
+    return distance <= Number(config.maxDamageRange);
+  });
 
   return (
     <div>
       <h1>Gopher Control</h1>
 
       <input
-        name="x"
-        type="number"
-        value={gopher.x}
-        placeholder="X Coordinate"
-        onChange={handleChange}
-      />
-      <br />
-      <input
-        name="y"
-        type="number"
-        value={gopher.y}
-        placeholder="Y Coordinate"
-        onChange={handleChange}
-      />
+  name="xCoordinate"
+  type="number"
+  value={gopher.xCoordinate}
+  placeholder="X Coordinate"
+  onChange={handleChange}
+/>
+
+<input
+  name="yCoordinate"
+  type="number"
+  value={gopher.yCoordinate}
+  placeholder="Y Coordinate"
+  onChange={handleChange}
+/>
       <br />
       <br />
 
       <button onClick={createGopher}>Create Gopher</button>
-      <button onClick={triggerDamageSimulation}>Run Damage Simulation</button>
-
+<button onClick={runDamageSimulation}>Run Damage Simulation</button>
       <h3>Move Existing Gopher</h3>
-      <select value={selectedGopherId} onChange={(event) => setSelectedGopherId(event.target.value)}>
-        <option value="">Select gopher</option>
-        {gophers.map((entry) => (
-          <option key={entry.id} value={entry.id}>
-            Gopher #{entry.id}
-          </option>
-        ))}
-      </select>
+      <select
+  value={selectedGopherId}
+  onChange={(event) => setSelectedGopherId(event.target.value)}
+>
+  <option value="">Select gopher</option>
+  {gophers.map((entry) => (
+    <option key={entry.name} value={entry.name}>
+      {entry.name}
+    </option>
+  ))}
+</select>
       <br />
       <input
         name="moveX"
@@ -137,9 +200,29 @@ function GopherControl({
       <br />
       <button onClick={moveSelectedGopher}>Move Gopher</button>
       <button onClick={randomMoveSelectedGopher}>Random Move</button>
-      <button onClick={() => selectedGopherId && deactivateGopher(Number(selectedGopherId))}>
-        Deactivate Gopher
-      </button>
+      <button
+  onClick={async () => {
+    if (!selectedGopherId) {
+      alert("Select a gopher first.");
+      return;
+    }
+
+    const res = await fetch(`${API_URL}/gophers/${selectedGopherId}`, {
+      method: "DELETE",
+    });
+
+    if (!res.ok) {
+      alert("Failed to deactivate gopher.");
+      return;
+    }
+
+    await fetchGophers();
+    appendAudit("operator", `Deactivated gopher ${selectedGopherId}`);
+    setSelectedGopherId("");
+  }}
+>
+  Deactivate Gopher
+</button>
 
       <h3>Active Gophers</h3>
       {gophers.length === 0 ? (
@@ -149,18 +232,9 @@ function GopherControl({
           {gophers.map((entry) => {
             const impacted = getDamagedFacilities(entry);
             return (
-              <li key={entry.id}>
-                Gopher #{entry.id} at ({entry.x}, {entry.y}) - {entry.status} - damage likelihood{" "}
-                {Math.round(entry.damageLikelihood * 100)}%
-                <div>State: {entry.active === false ? "Inactive" : "Active"}</div>
-                {impacted.length === 0 ? (
-                  <div>Not near a facility right now.</div>
-                ) : (
-                  <div>
-                    Near: {impacted.map((facility) => facility.name).join(", ")} - causing damage risk
-                  </div>
-                )}
-              </li>
+              <li key={entry.name}>
+  {entry.name} at ({entry.xCoordinate}, {entry.yCoordinate}) — severity {entry.severityLevel}
+</li>
             );
           })}
         </ul>

@@ -97,5 +97,9 @@ public class PowerGridApplication {
     public MaintenanceIssue simulateMaintenanceIssue(Facility facility, SeverityLevel severityLevel, String description){
         return facility.getPowerCompany().createMaintenanceIssue(severityLevel, facility, description);
     }
+    public Gopher removeGopher(String name) {
+    return gophers.remove(name);
+}
+
 
 }

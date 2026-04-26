@@ -270,16 +270,65 @@ public class PowerGridController {
         );
     }
 
-    @GetMapping("/gophers")
-    public List<Gopher> getGopher(@RequestBody CreateGopherRequest request) {
-        return app.getGophers();
-    }
+   @GetMapping("/gophers")
+public List<Gopher> getGophers() {
+    return app.getGophers();
+}
 
     @GetMapping("/gophers/{name}")
-    public Gopher getGopher(@RequestBody String name) {
-        return app.getGophers(name);
+public Gopher getGopher(@PathVariable String name) {
+    return app.getGophers(name);
+}
+
+@PutMapping("/gophers/{name}/move")
+public Gopher moveGopher(
+        @PathVariable String name,
+        @RequestBody MoveGopherRequest request
+) {
+    Gopher gopher = app.getGophers(name);
+
+    if (gopher == null) {
+        throw new RuntimeException("Gopher not found: " + name);
     }
 
+    gopher.moveGopher(request.xCoordinate(), request.yCoordinate());
+    return gopher;
+}
+
+@PutMapping("/gophers/{name}/move-random")
+public Gopher moveGopherRandom(@PathVariable String name) {
+    Gopher gopher = app.getGophers(name);
+
+    if (gopher == null) {
+        throw new RuntimeException("Gopher not found: " + name);
+    }
+
+    gopher.moveGopher();
+    return gopher;
+}
+
+@PostMapping("/gophers/{name}/destroy")
+public Gopher runGopherDamageSimulation(@PathVariable String name) {
+    Gopher gopher = app.getGophers(name);
+
+    if (gopher == null) {
+        throw new RuntimeException("Gopher not found: " + name);
+    }
+
+    gopher.gopherDestroy();
+    return gopher;
+}
+
+@DeleteMapping("/gophers/{name}")
+public String deactivateGopher(@PathVariable String name) {
+    Gopher removed = app.removeGopher(name);
+
+    if (removed == null) {
+        throw new RuntimeException("Gopher not found: " + name);
+    }
+
+    return "Gopher removed";
+}
 
     // -------------------------
     // Billing Cycles
@@ -474,6 +523,10 @@ public class PowerGridController {
             int width,
             int height
     ) {}
+    public record MoveGopherRequest(
+        int xCoordinate,
+        int yCoordinate
+) {}
 
     public record CreatePowerCompanyRequest(
             String longName,
