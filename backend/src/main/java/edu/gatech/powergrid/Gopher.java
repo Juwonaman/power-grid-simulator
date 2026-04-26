@@ -54,20 +54,31 @@ public class Gopher {
     }
 
 
-    public void gopherDestroy(){
-        List<Object> objectsNearby = grid.getItemsWithinDistance(xCoordinate,yCoordinate, PowerGridConfig.GOPHER_DAMAGE_PROXIMITY);
+    public void gopherDestroy() {
+    List<Object> objectsNearby = grid.getItemsWithinDistance(
+            xCoordinate,
+            yCoordinate,
+            PowerGridConfig.GOPHER_DAMAGE_PROXIMITY
+    );
 
-        for (Object objectNearby: objectsNearby){
-            if (objectNearby.getClass() != Customer.class) {
-                Random random = new Random();
+    for (Object objectNearby : objectsNearby) {
 
-                if (random.nextDouble() < destroyFrequency){
-                    Facility facility = (Facility) objectNearby;
-                    facility.getPowerCompany().createMaintenanceIssue(severityLevel, facility, "Issue caused by gopher:" + this.getName());
-                }
-            }
+        if (!(objectNearby instanceof Facility facility)) {
+            continue;
+        }
+
+        Random random = new Random();
+
+        if (random.nextDouble() < destroyFrequency) {
+            facility.getPowerCompany().createMaintenanceIssue(
+                    severityLevel,
+                    facility,
+                    "Issue caused by gopher: " + this.getName()
+            );
         }
     }
+    System.out.println("Gopher ran destroy at: " + xCoordinate + ", " + yCoordinate);
+}
 
 
     public void moveGopher(int xCoordinate, int yCoordinate){
