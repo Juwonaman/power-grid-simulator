@@ -7,20 +7,24 @@ import java.util.UUID;
 public class MaintenanceIssue {
 
     private final String id;
+    private String description;
     private Employee employee;
     private int hourlyRequirement;
     private Money materialsCost;
     private Money amountDue;
     private final Facility facility;
-    private boolean issueSubmitted;
     private boolean issueResolved;
+    private final SeverityLevel severityLevel;
 
 
-    public MaintenanceIssue(int hourlyRequirement, Money materialsCost, Facility facility) {
+    public MaintenanceIssue(SeverityLevel severityLevel, Facility facility, String description) {
         this.id = UUID.randomUUID().toString();
-        this.hourlyRequirement = hourlyRequirement;
-        this.materialsCost = materialsCost;
+        this.severityLevel = severityLevel;
+        this.hourlyRequirement = severityLevel.getRandomHours();
+        this.materialsCost = severityLevel.getRandomMaterialCost();
         this.facility = facility;
+        this.description = description;
+        this.issueResolved = false;
     }
 
     public String getId() {
@@ -60,6 +64,9 @@ public class MaintenanceIssue {
     }
 
     public Money getAmountDue() {
+        if (amountDue == null || getEmployee() == null){
+            throw new RuntimeException("Cannot calculate amount due until an Employee is assigned");
+        }
         return amountDue;
     }
 
@@ -71,4 +78,26 @@ public class MaintenanceIssue {
         this.amountDue = (this.employee.getHourlyRate().multiply(this.hourlyRequirement)).add(this.materialsCost);
     }
 
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public SeverityLevel getSeverityLevel() {
+        return severityLevel;
+    }
+
+    private void assignEmployee(Employee employee){
+        if (employee.getPowerCompany().getShortName().equalsIgnoreCase(this.facility.getPowerCompany().getShortName())){
+            this.setEmployee(employee);
+        }
+        else {
+            throw new RuntimeException("Employee Must work for PowerCompany");
+        }
+        this.calculateAmountDue();
+        this.setIssueResolved(true);
+    }
 }

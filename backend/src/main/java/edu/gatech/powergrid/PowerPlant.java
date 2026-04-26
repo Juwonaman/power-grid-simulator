@@ -8,8 +8,8 @@ import java.util.List;
 
 public class PowerPlant extends Facility {
 
-    private Money powerProductionCost; //The recurring power generation costs for the power plants will depend on the amount of power produced and applied each billing cycle.
-    private HashMap<Integer, Integer> powerGeneratedPerCycle;
+    private Money powerProductionCost;
+    private HashMap<BillingCycle, Double> totalPowerGeneratedPerBillingCycle;
     private HashMap<String, Substation> substations;
     private final PowerCompany powerCompany;
 
@@ -18,6 +18,7 @@ public class PowerPlant extends Facility {
         super(initialBuildingCost, xCoordinate, yCoordinate, maxDistance, maxConnections);
         this.powerProductionCost = powerProductionCost;
         this.powerCompany = powerCompany;
+        this.totalPowerGeneratedPerBillingCycle = new HashMap<>();
     }
 
     public Money getPowerProductionCost() {
@@ -40,6 +41,10 @@ public class PowerPlant extends Facility {
                                           int maxDistance,
                                           int maxConnections,
                                           Money recurringMaintenanceCost){
+
+        if (grid.isValidPosition(xCoordinate, yCoordinate)){
+            throw new RuntimeException("Not a valid Grid location");
+        }
 
         if (!grid.getItemsAt(xCoordinate, yCoordinate).isEmpty()){
             throw new RuntimeException("Object Already Exists at this Location");
@@ -66,7 +71,24 @@ public class PowerPlant extends Facility {
         return substations.get(id);
     }
 
+    public HashMap<BillingCycle, Double> getTotalPowerGeneratedPerBillingCycle() {
+        return totalPowerGeneratedPerBillingCycle;
+    }
+
     public PowerCompany getPowerCompany() {
         return powerCompany;
+    }
+
+    public double calculateTotalPowerGeneratedPerBillingCycle(BillingCycle billingCycle, List<MaintenanceIssue> maintenanceIssues){
+        double totalPowerGenerated = 0;
+
+        for(CustomerBill bill : billingCycle.getCustomerBills()){
+            if (bill.getCustomer().getTransformer().getSubstation().getPowerPlant() == this){
+                totalPowerGenerated += bill.getCustomerPowerUsage();
+            }
+        }
+
+        this.totalPowerGeneratedPerBillingCycle.put(billingCycle, totalPowerGenerated);
+        return totalPowerGenerated;
     }
 }

@@ -27,6 +27,8 @@ abstract class Facility {
         this.maxConnections = maxConnections;
     }
 
+    abstract PowerCompany getPowerCompany();
+
     public String getId() {
         return id;
     }
@@ -44,11 +46,6 @@ abstract class Facility {
     }
 
     abstract boolean validateMaxConnections();
-
-//   public void submitMaintenanceRequest(Facility facility){
-//       MaintenanceIssue maintenanceIssue = new MaintenanceIssue(hourlyRequirement, materialsCost, this);
-//       this.maintenanceIssues.put(maintenanceIssue.getId(), maintenanceIssue);
-//   }
 
    public boolean validateMaxDistance(int connectionXCoordinate, int connectionYCoordinate){
        double distance = Math.sqrt(Math.pow(connectionXCoordinate - this.xCoordinate, 2) + Math.pow(connectionYCoordinate - this.yCoordinate, 2));

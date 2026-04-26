@@ -20,6 +20,11 @@ public class Substation extends Facility {
     }
 
     @Override
+    PowerCompany getPowerCompany() {
+        return this.powerPlant.getPowerCompany();
+    }
+
+    @Override
     boolean validateMaxConnections() {
         return transformers.size() <= this.maxConnections;
     }
@@ -30,6 +35,10 @@ public class Substation extends Facility {
                                       int maxDistance,
                                       int maxConnections,
                                       Money recurringMaintenanceCost){
+
+        if (grid.isValidPosition(xCoordinate, yCoordinate)){
+            throw new RuntimeException("Not a valid Grid location");
+        }
 
         if (!grid.getItemsAt(xCoordinate, yCoordinate).isEmpty()){
             throw new RuntimeException("Object Already Exists at this Location");
@@ -47,7 +56,6 @@ public class Substation extends Facility {
             throw new RuntimeException("Substation has reached connections limit:" + this.getMaxConnections());
         }
     }
-
 
     public Money getRecurringMaintenanceCost() {
         return recurringMaintenanceCost;

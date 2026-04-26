@@ -61,6 +61,4 @@ public class BillingCycle {
             customerBills.put(customerBill.getId(), customerBill);
         }
     }
-
-
 }

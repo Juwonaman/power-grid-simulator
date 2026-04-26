@@ -13,9 +13,9 @@ public class CustomerBill {
     private Money amountDue;
     private boolean isPaid;
     private final Customer customer;
-    private HashMap<Integer, Integer> customerPowerUsageByCycle;
     private Money powerUsageCost;
     private Money maintenanceCost;
+    private double customerPowerUsage;
     private final BillingCycle billingCycle;
 
     public CustomerBill(Customer customer, BillingCycle billingCycle) {
@@ -25,7 +25,6 @@ public class CustomerBill {
         this.calculatePowerUsageCost();
         this.calculateMaintenanceCost();
         this.calculateAmountDue();
-
     }
 
     public boolean isPaid() {
@@ -56,14 +55,23 @@ public class CustomerBill {
         return maintenanceCost;
     }
 
+    public double getCustomerPowerUsage() {
+        return customerPowerUsage;
+    }
+
+    public BillingCycle getBillingCycle() {
+        return billingCycle;
+    }
+
     public void calculatePowerUsageCost(){
         Date startDate = this.billingCycle.getStartDate();
         Date endDate = this.billingCycle.getEndDate();
         Money companyRate = this.billingCycle.getPowerCompany().getStandardRate(this.customer.isCommercialResident());
 
         long numDays = TimeUnit.MILLISECONDS.toDays(endDate.getTime() - startDate.getTime());
-        int customerUsage = this.customer.getPowerUsagePerDay();
-        this.powerUsageCost = companyRate.multiply(customerUsage).multiply(numDays);
+        this.customerPowerUsage = this.customer.getPowerUsagePerDay() * numDays;
+
+        this.powerUsageCost = companyRate.multiply(customerPowerUsage);
     }
 
     public void calculateMaintenanceCost(){

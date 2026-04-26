@@ -19,12 +19,21 @@ public class Transformer extends Facility {
     }
 
     @Override
+    PowerCompany getPowerCompany() {
+        return this.getSubstation().getPowerCompany();
+    }
+
+    @Override
     boolean validateMaxConnections() {
         return customers.size() <= this.maxConnections;
     }
 
     Customer addCustomer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident) {
         //Add check if customer already exists - add to all other facilities
+
+        if (grid.isValidPosition(xCoordinate, yCoordinate)){
+            throw new RuntimeException("Not a valid Grid location");
+        }
 
         if (!grid.getItemsAt(xCoordinate, yCoordinate).isEmpty()){
             throw new RuntimeException("Object Already Exists at this Location");
@@ -40,10 +49,6 @@ public class Transformer extends Facility {
         } else {
             throw new RuntimeException("Transformer has reached connections limit:" + this.getMaxConnections());
         }
-    }
-
-    public void customerSubmitMaintanenceRequest(){
-        super.submitMaintenanceRequest(this);
     }
 
     public Money getRecurringMaintenanceCost() {

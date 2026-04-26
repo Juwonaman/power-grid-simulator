@@ -1,9 +1,6 @@
 package edu.gatech.powergrid;
 
-import org.javamoney.moneta.Money;
-
-import java.util.Date;
-import java.util.HashMap;
+import java.util.List;
 import java.util.Random;
 
 public class Gopher {
@@ -14,14 +11,14 @@ public class Gopher {
     private int xCoordinate;
     private int yCoordinate;
     private int destroyFrequency;
-    private int damageLevel;
+    private final SeverityLevel severityLevel;
 
-    public Gopher(String name, int xCoordinate, int yCoordinate, int destroyFrequency, int damageLevel) {
+    public Gopher(String name, int xCoordinate, int yCoordinate, int destroyFrequency, SeverityLevel severityLevel) {
         this.name = name;
         this.xCoordinate = xCoordinate;
         this.yCoordinate = yCoordinate;
         this.destroyFrequency = destroyFrequency;
-        this.damageLevel = damageLevel;
+        this.severityLevel = severityLevel;
     }
 
     public String getName() {
@@ -36,7 +33,7 @@ public class Gopher {
         return xCoordinate;
     }
 
-    public void setxCoordinate(int xCoordinate) {
+    private void setxCoordinate(int xCoordinate) {
         this.xCoordinate = xCoordinate;
     }
 
@@ -44,7 +41,7 @@ public class Gopher {
         return yCoordinate;
     }
 
-    public void setyCoordinate(int yCoordinate) {
+    private void setyCoordinate(int yCoordinate) {
         this.yCoordinate = yCoordinate;
     }
 
@@ -56,17 +53,31 @@ public class Gopher {
         this.destroyFrequency = destroyFrequency;
     }
 
-    public int getDamageLevel() {
-        return damageLevel;
+
+    public void gopherDestroy(){
+        List<Object> objectsNearby = grid.getItemsWithinDistance(xCoordinate,yCoordinate, PowerGridConfig.GOPHER_DAMAGE_PROXIMITY);
+
+        for (Object objectNearby: objectsNearby){
+            if (objectNearby.getClass() != Customer.class) {
+                Random random = new Random();
+
+                if (random.nextDouble() < destroyFrequency){
+                    Facility facility = (Facility) objectNearby;
+                    facility.getPowerCompany().createMaintenanceIssue(severityLevel, facility, "Issue caused by gopher:" + this.getName());
+                }
+            }
+        }
     }
 
-    public void setDamageLevel(int damageLevel) {
-        this.damageLevel = damageLevel;
-    }
 
     public void moveGopher(int xCoordinate, int yCoordinate){
+        if (grid.isValidPosition(xCoordinate, yCoordinate)){
+            throw new RuntimeException("Not a valid Grid location");
+        }
+
         setxCoordinate(xCoordinate);
         setyCoordinate(yCoordinate);
+        gopherDestroy();
     }
 
     public void moveGopher(){
@@ -76,4 +87,7 @@ public class Gopher {
         setyCoordinate(random.nextInt(grid.getHeight()));
     }
 
+    public SeverityLevel getSeverityLevel() {
+        return severityLevel;
+    }
 }

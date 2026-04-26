@@ -19,7 +19,6 @@ public class PowerCompany {
     private HashMap<String, PowerPlant> powerPlants =new HashMap<>();
     private HashMap<String, MaintenanceIssue> maintenanceIssues = new HashMap<>();
     private HashMap<String, BillingCycle> billingCycles = new HashMap<>();
-    private int totalPowerProduction;
     private Money totalCosts;
     private Money revenue;
 
@@ -57,6 +56,14 @@ public class PowerCompany {
         return totalCosts;
     }
 
+    public MaintenanceIssue getMaintenanceIssues(String id) {
+        return maintenanceIssues.get(id);
+    }
+
+    public List<MaintenanceIssue> getMaintenanceIssues() {
+        return new ArrayList<>(maintenanceIssues.values());
+    }
+
     public Money getStandardRate(boolean isCommercial) {
         if (isCommercial){
             return commercialRate;
@@ -65,21 +72,8 @@ public class PowerCompany {
         }
     }
 
-    //Did we say we cant update this?
-//    public void updateStandardRate(boolean isCommercial, Money updatedRate) {
-//        if (isCommercial){
-//            commercialRate = updatedRate;
-//        } else {
-//            residentialRate = updatedRate;
-//        };
-//    }
-
     public List<BillingCycle> getBillingCycles() {
         return new ArrayList<>(billingCycles.values());
-    }
-
-    public int getTotalPowerProduction() {
-        return totalPowerProduction;
     }
 
     public PowerPlant buildPowerPlant(Money initialBuildingCost, int xCoordinate, int yCoordinate, int maxDistance, int maxConnections,
@@ -98,7 +92,12 @@ public class PowerCompany {
     }
 
     public boolean hireEmployee(Employee employee){
+        if (employee.getPowerCompany() != null){
+            throw new RuntimeException("Employee is already hired at another Company");
+        }
+
         employees.put(employee.getId(), employee);
+        employee.setPowerCompany(this);
         return true;
     }
 
@@ -127,13 +126,8 @@ public class PowerCompany {
         return transformers;
     }
 
-    public Customer addCustomer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident, Transformer transformer){
+    protected Customer addCustomer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident, Transformer transformer){
         //check for exitsing customer
-
-        if (!grid.getItemsAt(xCoordinate, yCoordinate).isEmpty()){
-            throw new RuntimeException("Object Already Exists at this Location");
-        }
-
         Customer customer = new Customer(name, xCoordinate, yCoordinate, isCommercialResident, transformer);
         customers.put(customer.getAccountId(), customer);
         grid.placeItem(customer,xCoordinate, yCoordinate);
@@ -161,9 +155,11 @@ public class PowerCompany {
                 amountPaid.add(bill.getAmountDue());
             }
         }
+
+        calculateTotalCost();
+
         this.revenue = amountPaid.subtract(this.getTotalCosts());
     }
-
 
     public void calculateTotalCost(){
         Money combinedInitialBuildCosts = Money.of(0, "USD");
@@ -173,7 +169,10 @@ public class PowerCompany {
 
         for (PowerPlant powerPlant : this.getPowerPlants()){
             combinedInitialBuildCosts.add(powerPlant.getInitialBuildingCost());
-            combinedPowerProductionCosts.add(powerPlant.getPowerProductionCost());
+
+            for(Double powerProduction : powerPlant.getTotalPowerGeneratedPerBillingCycle().values()){
+                combinedPowerProductionCosts.add(powerPlant.getPowerProductionCost().multiply(powerProduction));
+            }
         }
         for (Substation substation : this.getSubstations()){
             combinedInitialBuildCosts.add(substation.getInitialBuildingCost());
@@ -189,6 +188,47 @@ public class PowerCompany {
         }
 
         this.totalCosts = combinedInitialBuildCosts.add(combinedPowerProductionCosts).add(combinedMaintenanceCosts);
+    }
+
+    public MaintenanceIssue createMaintenanceIssue(SeverityLevel severityLevel, Facility facility, String description){
+        MaintenanceIssue maintenanceIssue = new MaintenanceIssue(severityLevel, facility,description);
+        this.maintenanceIssues.put(maintenanceIssue.getId(), maintenanceIssue);
+        return maintenanceIssue;
+    }
+
+    public BillingCycle createBillingCycle(Date startDate, Date endDate){
+
+        for (BillingCycle existingBillingCycle: billingCycles.values()){
+            if (startDate.equals(existingBillingCycle.getStartDate())){
+                throw new RuntimeException("A BillingCycle with this start date already exists");
+            }
+            if (endDate.equals(existingBillingCycle.getEndDate())){
+                throw new RuntimeException("A BillingCycle with this end date already exists");
+            }
+        }
+
+        BillingCycle billingCycle = new BillingCycle(startDate, endDate, this);
+
+        try{
+//            List<MaintenanceIssue> maintenanceIssuesInBillingCycle = new ArrayList<>();
+//            for (MaintenanceIssue maintenanceIssue : maintenanceIssues.values()){
+//                if(maintenanceIssue.get)
+//
+//                maintenanceIssuesInBillingCycle.add(maintenanceIssue);
+//            }
+
+            billingCycle.generateCustomerBills(this.getCustomers());
+
+            for (PowerPlant powerPlant : getPowerPlants()){
+                powerPlant.calculateTotalPowerGeneratedPerBillingCycle(billingCycle, this.getMaintenanceIssues());
+            }
+            this.billingCycles.put(billingCycle.getId(), billingCycle);
+
+        }  catch (Exception e) {
+        System.out.println(e.getMessage());
+    }
+        this.calculateRevenue();
+        return billingCycle;
     }
 
 }

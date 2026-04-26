@@ -13,8 +13,6 @@ public class PowerGridApplication {
     private HashMap<String, Employee> employees = new HashMap<>();
     private HashMap<String, Gopher> gophers = new HashMap<>();
 
-    private int gopherProximity = 0;
-
     public HashMap<String, PowerCompany> getPowerCompanies() {
         return powerCompanies;
     }
@@ -52,40 +50,25 @@ public class PowerGridApplication {
         return  employee;
     }
 
-    public int getGopherProximity() {
-        return gopherProximity;
-    }
-
-    public void setGopherProximity(int gopherProximity) {
-        this.gopherProximity = gopherProximity;
-    }
-
     public Gopher createGopher(String name,
                                int xCoordinate,
                                int yCoordinate,
                                int destroyFrequency,
-                               int damageLevel){
+                               SeverityLevel severityLevel){
 
         Grid grid = Grid.getInstance();
+
+        if (grid.isValidPosition(xCoordinate, yCoordinate)){
+            throw new RuntimeException("Not a valid Grid location");
+        }
+
         if (!grid.getItemsAt(xCoordinate, yCoordinate).isEmpty()){
             throw new RuntimeException("Object Already Exists at this Location");
         }
 
-        Gopher gopher =  new Gopher(name, xCoordinate,yCoordinate, destroyFrequency, damageLevel);
+        Gopher gopher =  new Gopher(name, xCoordinate,yCoordinate, destroyFrequency, severityLevel);
         gophers.put(gopher.getName(), gopher);
         grid.placeItem(gophers,xCoordinate, yCoordinate);
-
-        List<Object> objectsNearby = grid.getItemsWithinDistance(xCoordinate,yCoordinate, this.gopherProximity);
-
-        for (Object objectNearby: objectsNearby){
-            if (objectNearby.getClass() != Customer.class) {
-                Random random = new Random();
-
-                if (random.nextDouble() < destroyFrequency){
-                    simulateMaintenanceIssue((Facility) objectNearby, damageLevel);
-                }
-            }
-        }
 
         return gopher;
     }
@@ -102,18 +85,8 @@ public class PowerGridApplication {
         this.gophers = new HashMap<>();
     }
 
-    public void simulateMaintenanceIssue(Facility facility){
-        Random random = new Random();
-        int hourlyRequirement = random.nextInt();
-        Money materialsCost = Money.of(random.nextInt(), "USD");
-        MaintenanceIssue maintenanceIssue = new MaintenanceIssue(hourlyRequirement, materialsCost, facility);
-    }
-
-    public void simulateMaintenanceIssue(Facility facility, int damageLevel){
-        Random random = new Random();
-        int hourlyRequirement = random.nextInt();
-        Money materialsCost = Money.of(random.nextInt(), "USD");
-        MaintenanceIssue maintenanceIssue = new MaintenanceIssue(hourlyRequirement, materialsCost, facility);
+    public MaintenanceIssue simulateMaintenanceIssue(Facility facility, SeverityLevel severityLevel, String description){
+        return facility.getPowerCompany().createMaintenanceIssue(severityLevel, facility, description);
     }
 
 }
