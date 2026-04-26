@@ -4,7 +4,7 @@ WORKDIR streamingwars
 COPY ./ ./
 RUN mvn clean install
 
-FROM openjdk:21 AS backend
+FROM eclipse-temurin:21-jre AS backend
 WORKDIR streamingwars
 # copy the jar from the builder image to the final image
 COPY --from=builder /streamingwars/target/streamingwars-0.0.1-SNAPSHOT.jar /streamingwars/streamingwars-0.0.1-SNAPSHOT.jar
