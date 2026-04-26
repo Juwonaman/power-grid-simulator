@@ -21,6 +21,7 @@ public class PowerCompany {
     private HashMap<String, BillingCycle> billingCycles;
     private Money totalCosts;
     private Money revenue;
+    private final AuditLog auditLog = AuditLog.getInstance();
 
     Grid grid = Grid.getInstance();
 
@@ -85,36 +86,43 @@ public class PowerCompany {
     public PowerPlant buildPowerPlant(Money initialBuildingCost, int xCoordinate, int yCoordinate, Money powerProductionCost){
 
         if (!grid.getItemsAt(xCoordinate, yCoordinate).isEmpty()){
+            auditLog.record("ERROR", "PowerPlant", null, "Cannot build power plant at occupied location (" + xCoordinate + ", " + yCoordinate + ")", shortName);
             throw new RuntimeException("Object Already Exists at this Location");
         }
         PowerPlant powerPlant = new PowerPlant(initialBuildingCost, xCoordinate, yCoordinate, powerProductionCost, this);
 
         this.powerPlants.put(powerPlant.getId(), powerPlant);
         grid.placeItem(powerPlant,xCoordinate, yCoordinate);
+        auditLog.record("CREATE", "PowerPlant", powerPlant.getId(), "Built power plant at (" + xCoordinate + ", " + yCoordinate + ")", this.shortName);
         return powerPlant;
 
     }
 
     public boolean hireEmployee(Employee employee, Date startDate){
         if (employee.getPowerCompany() != null){
+            auditLog.record("ERROR", "Employee", employee.getId(), "Cannot hire employee because they already work for another company", shortName);
             throw new RuntimeException("Employee is already hired at another Company");
         }
 
         employees.put(employee.getId(), employee);
         employee.setStartDate(startDate);
         employee.setPowerCompany(this);
+        auditLog.record(
+                "HIRE Employee", "Employee", employee.getId(), "Hired employee " + employee.getName() + " at " + this.shortName + " on " + startDate, this.shortName);
         return true;
     }
 
     public boolean fireEmployee(Employee employee){
 
         if (employee.getPowerCompany() == null || !employee.getPowerCompany().getShortName().equalsIgnoreCase(this.shortName)) {
+            auditLog.record("ERROR", "Employee", employee.getId(), "Cannot fire employee because they do not work for this company", shortName);
             throw new RuntimeException("Employee does not work for this company");
         }
 
         employee.setStartDate(null);
         employee.setPowerCompany(null);
         employees.remove(employee.getId());
+        auditLog.record("FIRE Employee", "Employee", employee.getId(), "Fired employee " + employee.getName() + " from " + this.shortName, this.shortName);
         return true;
     }
 
@@ -143,20 +151,12 @@ public class PowerCompany {
         Customer customer = new Customer(name, xCoordinate, yCoordinate, isCommercialResident, transformer, powerUsagePerDay);
         customers.put(customer.getAccountId(), customer);
         grid.placeItem(customer,xCoordinate, yCoordinate);
+        auditLog.record("CREATE", "Customer", customer.getAccountId(), "Added customer " + customer.getName() + " at (" + xCoordinate + ", " + yCoordinate + ") with daily power usage " + powerUsagePerDay, this.shortName);
         return customer;
     }
 
     public List<Customer> getCustomers(){
         return new ArrayList<>(customers.values());
-    }
-
-    public BillingCycle startBillingCycle(Date startDate, Date endDate){
-        BillingCycle billingCycle = new BillingCycle(startDate, endDate, this);
-        billingCycles.put(billingCycle.getId(), billingCycle);
-
-        billingCycle.generateCustomerBills(this.getCustomers());
-
-        return billingCycle;
     }
 
     public void calculateRevenue(){
@@ -207,16 +207,20 @@ public class PowerCompany {
     public MaintenanceIssue createMaintenanceIssue(SeverityLevel severityLevel, Facility facility, String description, Date issueDate) {
         MaintenanceIssue maintenanceIssue = new MaintenanceIssue(severityLevel, facility, description, issueDate);
         this.maintenanceIssues.put(maintenanceIssue.getId(), maintenanceIssue);
+        auditLog.record("CREATE", "MaintenanceIssue", maintenanceIssue.getId(), "Created maintenance issue for facility " + facility.getId() + " with severity " + severityLevel + ": " + description, this.shortName
+        );
         return maintenanceIssue;
     }
 
     public BillingCycle createBillingCycle(Date startDate, Date endDate) {
 
         if (startDate == null || endDate == null) {
+            auditLog.record("ERROR", "BillingCycle", null, "Cannot create billing cycle because start or end date is missing", shortName);
             throw new RuntimeException("Billing cycle start and end dates are required");
         }
 
         if (!startDate.before(endDate)) {
+            auditLog.record("ERROR", "BillingCycle", null, "Cannot create billing cycle because start date is not before end date", shortName);
             throw new RuntimeException("Billing cycle start date must be before end date");
         }
 
@@ -224,21 +228,22 @@ public class PowerCompany {
 
         for (BillingCycle existingBillingCycle : billingCycles.values()) {
             if (startDate.equals(existingBillingCycle.getStartDate())) {
+                auditLog.record("ERROR", "BillingCycle", null, "Cannot create billing cycle because start date already exists", shortName);
                 throw new RuntimeException("A BillingCycle with this start date already exists");
             }
             if (endDate.equals(existingBillingCycle.getEndDate())) {
+                auditLog.record("ERROR", "BillingCycle", null, "Cannot create billing cycle because end date already exists", shortName);
                 throw new RuntimeException("A BillingCycle with this end date already exists");
             }
             boolean overlaps = startDate.before(existingBillingCycle.getEndDate()) && endDate.after(existingBillingCycle.getStartDate());
 
             if (overlaps) {
+                auditLog.record("ERROR", "BillingCycle", null, "Cannot create billing cycle because it overlaps an existing cycle", shortName);
                 throw new RuntimeException("Billing cycle overlaps an existing billing cycle");
             }
-
         }
 
         BillingCycle billingCycle = new BillingCycle(startDate, endDate, this);
-
         billingCycle.generateCustomerBills(this.getCustomers());
 
         for (PowerPlant powerPlant : getPowerPlants()) {
@@ -254,6 +259,7 @@ public class PowerCompany {
     private void validateNoUnresolvedMaintenanceIssues(Date billingCycleEndDate) {
         for (MaintenanceIssue issue : maintenanceIssues.values()) {
             if (!issue.isIssueResolved() && issue.getIssueDate().before(billingCycleEndDate)) {
+                auditLog.record("ERROR", "BillingCycle", null, "Cannot create billing cycle because unresolved maintenance issue exists: " + issue.getId(), shortName);
                 throw new RuntimeException("Cannot create billing cycle because unresolved maintenance issue exists: " + issue.getId()
                 );
             }

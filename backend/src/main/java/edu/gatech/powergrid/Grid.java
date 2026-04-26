@@ -29,11 +29,13 @@ public class Grid {
 
     public static Grid resetInstance(int width, int height) {
         instance = new Grid(width, height);
+        AuditLog.getInstance().record("RESET", "Grid", null, "Grid reset to " + width + "x" + height, null);
         return instance;
     }
 
     public void placeItem(Object item, int xCoordinate, int yCoordinate) {
         if (!isValidPosition(xCoordinate, yCoordinate)) {
+            AuditLog.getInstance().record("ERROR", "Grid", null, "Cannot place item at invalid grid position (" + xCoordinate + ", " + yCoordinate + ")", null);
             throw new IllegalArgumentException(
                     "Invalid grid position: (" + xCoordinate + ", " + yCoordinate + ")"
             );
@@ -50,6 +52,7 @@ public class Grid {
 
     public List<Object> getItemsAt(int xCoordinate, int yCoordinate) {
         if (!isValidPosition(xCoordinate, yCoordinate)) {
+            AuditLog.getInstance().record("ERROR", "Grid", null, "Cannot fetch items at invalid grid position (" + xCoordinate + ", " + yCoordinate + ")", null);
             throw new IllegalArgumentException(
                     "Invalid grid position: (" + xCoordinate + ", " + yCoordinate + ")"
             );
@@ -123,6 +126,7 @@ public class Grid {
             int maxDistance
     ) {
         if (!isValidPosition(xCoordinate, yCoordinate)) {
+            AuditLog.getInstance().record("ERROR", "Grid", null, "Cannot fetch nearby items from invalid grid position (" + xCoordinate + ", " + yCoordinate + ")", null);
             throw new IllegalArgumentException(
                     "Invalid grid position: (" + xCoordinate + ", " + yCoordinate + ")"
             );

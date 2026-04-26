@@ -12,6 +12,7 @@ public class PowerPlant extends Facility {
     private HashMap<BillingCycle, Double> totalPowerGeneratedPerBillingCycle;
     private HashMap<String, Substation> substations;
     private final PowerCompany powerCompany;
+    private final AuditLog auditLog = AuditLog.getInstance();
 
     public PowerPlant(Money initialBuildingCost, int xCoordinate, int yCoordinate, Money powerProductionCost, PowerCompany powerCompany) {
         super(initialBuildingCost, xCoordinate, yCoordinate);
@@ -43,10 +44,12 @@ public class PowerPlant extends Facility {
     public Substation buildSubstation(Money initialBuildingCost, int xCoordinate, int yCoordinate, Money recurringMaintenanceCost){
 
         if (!grid.isValidPosition(xCoordinate, yCoordinate)){
+            auditLog.record("ERROR", "Substation", null, "Cannot build substation at invalid location (" + xCoordinate + ", " + yCoordinate + ")", powerCompany.getShortName());
             throw new RuntimeException("Not a valid Grid location");
         }
 
         if (!grid.getItemsAt(xCoordinate, yCoordinate).isEmpty()){
+            auditLog.record("ERROR", "Substation", null, "Cannot build substation at occupied location (" + xCoordinate + ", " + yCoordinate + ")", powerCompany.getShortName());
             throw new RuntimeException("Object Already Exists at this Location");
         }
         if (validateMaxConnections()){
@@ -54,11 +57,15 @@ public class PowerPlant extends Facility {
                 Substation substation = new Substation(initialBuildingCost, xCoordinate, yCoordinate, recurringMaintenanceCost, this);
                 substations.put(substation.id, substation);
                 grid.placeItem(substation,xCoordinate, yCoordinate);
+                auditLog.record("CREATE", "Substation", substation.getId(), "Built substation at (" + xCoordinate + ", " + yCoordinate + ") for power plant " + id, powerCompany.getShortName()
+                );
                 return substation;
         } else {
+                auditLog.record("ERROR", "Substation", null, "Cannot build substation because it is too far from power plant " + id, powerCompany.getShortName());
                 throw new RuntimeException("Substation is too far from PowerPlant" + PowerGridConfig.MAX_POWERPLANT_CONNECTIONS);
             }
         } else {
+            auditLog.record("ERROR", "Substation", null, "Cannot build substation because power plant " + id + " reached max connections", powerCompany.getShortName());
             throw new RuntimeException("PowerPlant has reached connections limit:" + PowerGridConfig.MAX_POPL_TO_SUB_DISTANCE);
         }
     }

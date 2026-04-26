@@ -9,6 +9,7 @@ public class Transformer extends Facility {
     private Money recurringMaintenanceCost;
     private HashMap<String, Customer> customers;
     private final Substation substation;
+    private final AuditLog auditLog = AuditLog.getInstance();
 
     public Transformer(Money initialBuildingCost, int xCoordinate, int yCoordinate, Money recurringMaintenanceCost, Substation substation) {
         super(initialBuildingCost, xCoordinate, yCoordinate);
@@ -38,10 +39,12 @@ public class Transformer extends Facility {
         //Add check if customer already exists - add to all other facilities
 
         if (!grid.isValidPosition(xCoordinate, yCoordinate)){
+            auditLog.record("ERROR", "Customer", null, "Cannot add customer at invalid location (" + xCoordinate + ", " + yCoordinate + ") for transformer " + id, getPowerCompany().getShortName());
             throw new RuntimeException("Not a valid Grid location");
         }
 
         if (!grid.getItemsAt(xCoordinate, yCoordinate).isEmpty()){
+            auditLog.record("ERROR", "Customer", null, "Cannot add customer at occupied location (" + xCoordinate + ", " + yCoordinate + ") for transformer " + id, getPowerCompany().getShortName());
             throw new RuntimeException("Object Already Exists at this Location");
         }
         if (validateMaxConnections()){
@@ -50,9 +53,11 @@ public class Transformer extends Facility {
                 customers.put(customer.getAccountId(), customer);
                 return customer;
             } else {
+                auditLog.record("ERROR", "Customer", null, "Cannot add customer because it is too far from transformer " + id, getPowerCompany().getShortName());
                 throw new RuntimeException("Customer is too far from Transformer" +  PowerGridConfig.MAX_TRAN_TO_CUST_DISTANCE);
             }
         } else {
+            auditLog.record("ERROR", "Customer", null, "Cannot add customer because transformer " + id + " reached max connections", getPowerCompany().getShortName());
             throw new RuntimeException("Transformer has reached connections limit:" + PowerGridConfig.MAX_TRANSFORMER_CONNECTIONS);
         }
     }

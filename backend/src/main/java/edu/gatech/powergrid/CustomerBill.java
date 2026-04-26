@@ -15,6 +15,7 @@ public class CustomerBill {
     private Money maintenanceCost;
     private double customerPowerUsage;
     private final BillingCycle billingCycle;
+    private final AuditLog auditLog = AuditLog.getInstance();
 
     public CustomerBill(Customer customer, BillingCycle billingCycle) {
         this.id = UUID.randomUUID().toString();
@@ -92,6 +93,7 @@ public class CustomerBill {
         int totalCustomersCount = this.billingCycle.getPowerCompany().getCustomers().size();
 
         if (totalCustomersCount == 0) {
+            auditLog.record("ERROR", "CustomerBill", this.id, "Cannot calculate maintenance cost because there are no customers", this.billingCycle.getPowerCompany().getShortName());
             throw new RuntimeException("No Customers, cannot create Customer Bill");
         }
 

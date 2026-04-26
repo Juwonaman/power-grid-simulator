@@ -18,6 +18,7 @@ public class MaintenanceIssue {
     private final SeverityLevel severityLevel;
     private final Date issueDate;
     private Date resolvedDate;
+    private final AuditLog auditLog = AuditLog.getInstance();
 
 
     public MaintenanceIssue(SeverityLevel severityLevel, Facility facility, String description, Date issueDate) {
@@ -71,6 +72,7 @@ public class MaintenanceIssue {
 
     public Money getAmountDue() {
         if (amountDue == null || getEmployee() == null){
+            auditLog.record("ERROR", "MaintenanceIssue", this.id, "Cannot calculate amount due until an employee is assigned", this.facility.getPowerCompany().getShortName());
             throw new RuntimeException("Cannot calculate amount due until an Employee is assigned");
         }
         return amountDue;
@@ -107,14 +109,17 @@ public class MaintenanceIssue {
     public void assignEmployee(Employee employee) {
 
         if (this.isIssueResolved() || this.employee != null){
+            auditLog.record("ERROR", "MaintenanceIssue", this.id, "Cannot assign employee because maintenance issue is already assigned/resolved", this.facility.getPowerCompany().getShortName());
             throw new RuntimeException("Maintenance issue is already assigned and resolved");
         }
 
         if (employee.getPowerCompany() == null || !employee.getPowerCompany().getShortName().equalsIgnoreCase(this.facility.getPowerCompany().getShortName())) {
+            auditLog.record("ERROR", "MaintenanceIssue", this.id, "Cannot assign employee because they do not belong to the required power company", this.facility.getPowerCompany().getShortName());
             throw new RuntimeException("Employee Must work for PowerCompany before being assigned to a maintenance issue");
         }
 
         if (employee.getStartDate().after(this.issueDate)) {
+            auditLog.record("ERROR", "MaintenanceIssue", this.id, "Cannot assign employee because start date is after maintenance issue date", this.facility.getPowerCompany().getShortName());
             throw new RuntimeException("Employee start date must be before the maintenance issue date");
         }
 
@@ -122,6 +127,8 @@ public class MaintenanceIssue {
         this.calculateAmountDue();
         this.resolvedDate = calculateResolvedDate();
         this.setIssueResolved(true);
+        auditLog.record("ASSIGN", "MaintenanceIssue", this.id, "Assigned employee " + employee.getName() + " to maintenance issue " + this.id, this.facility.getPowerCompany().getShortName()
+        );
     }
 
     private Date calculateResolvedDate() {

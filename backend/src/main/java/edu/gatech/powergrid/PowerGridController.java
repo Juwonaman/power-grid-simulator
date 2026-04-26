@@ -15,6 +15,8 @@ import java.util.List;
 public class PowerGridController {
 
     private final PowerGridApplication app = new PowerGridApplication();
+    private final AuditLog auditLog = AuditLog.getInstance();
+
 
     // -------------------------
     // Simulation
@@ -22,14 +24,31 @@ public class PowerGridController {
 
     @PostMapping("/simulation/start")
     public String startSimulation(@RequestBody StartSimulationRequest request) {
-        app.startSimulation(request.width(), request.height());
+        app.resetSimulationState(request.width(), request.height());
+        auditLog.record("START", "Simulation", null, "Started simulation with grid size " + request.width() + "x" + request.height(), null);
         return "Simulation started";
     }
 
     @PostMapping("/simulation/restart")
     public String restartSimulation(@RequestBody StartSimulationRequest request) {
-        app.reStartSimulation(request.width(), request.height());
+        app.resetSimulationState(request.width(), request.height());
+        auditLog.record("RESTART", "Simulation", null, "Restarted simulation with grid size " + request.width() + "x" + request.height(), null);
         return "Simulation restarted";
+    }
+
+    // -------------------------
+    // Audit Log
+    // -------------------------
+
+    @GetMapping("/audit-log")
+    public List<AuditLogEntry> getAuditLog() {
+        return AuditLog.getInstance().getEntries();
+    }
+
+    @GetMapping("/power-companies/{shortName}/audit-log")
+    public List<AuditLogEntry> getAuditLogForPowerCompany(@PathVariable String shortName) {
+        getRequiredPowerCompany(shortName);
+        return AuditLog.getInstance().getEntriesForPowerCompany(shortName);
     }
 
     // -------------------------
@@ -38,12 +57,8 @@ public class PowerGridController {
 
     @PostMapping("/power-companies")
     public PowerCompany createPowerCompany(@RequestBody CreatePowerCompanyRequest request) {
-        return app.createPowerCompany(
-                request.longName(),
-                request.shortName(),
-                Money.of(request.commercialRate(), "USD"),
-                Money.of(request.residentialRate(), "USD")
-        );
+        PowerCompany company = app.createPowerCompany(request.longName(), request.shortName(), Money.of(request.commercialRate(), "USD"), Money.of(request.residentialRate(), "USD"));
+        return company;
     }
 
     @GetMapping("/power-companies")
@@ -69,10 +84,8 @@ public class PowerGridController {
 
     @PostMapping("/employees")
     public Employee createEmployee(@RequestBody CreateEmployeeRequest request) {
-        return app.createEmployee(
-                request.name(),
-                Money.of(request.hourlyRate(), "USD")
-        );
+        Employee employee = app.createEmployee(request.name(), Money.of(request.hourlyRate(), "USD"));
+        return employee;
     }
 
     @GetMapping("/employees")
@@ -92,28 +105,24 @@ public class PowerGridController {
     }
 
     @PostMapping("/power-companies/{shortName}/employees/{employeeId}/hire")
-    public String hireEmployee(
-            @PathVariable String shortName,
-            @PathVariable String employeeId,
-            @RequestParam String hiringDate
-    ) {
+    public String hireEmployee(@PathVariable String shortName, @PathVariable String employeeId, @RequestParam String hiringDate) {
         PowerCompany company = getRequiredPowerCompany(shortName);
         Employee employee = getRequiredEmployee(employeeId);
 
         company.hireEmployee(employee, toDate(hiringDate));
 
+
         return "Employee hired";
     }
 
     @PostMapping("/power-companies/{shortName}/employees/{employeeId}/fire")
-    public String fireEmployee(
-            @PathVariable String shortName,
-            @PathVariable String employeeId
-    ) {
+    public String fireEmployee(@PathVariable String shortName, @PathVariable String employeeId) {
         PowerCompany company = getRequiredPowerCompany(shortName);
         Employee employee = getRequiredEmployee(employeeId);
+        String employeeName = employee.getName();
 
         company.fireEmployee(employee);
+
 
         return "Employee fired";
     }
@@ -123,18 +132,12 @@ public class PowerGridController {
     // -------------------------
 
     @PostMapping("/power-companies/{shortName}/power-plants")
-    public PowerPlant buildPowerPlant(
-            @PathVariable String shortName,
-            @RequestBody BuildPowerPlantRequest request
-    ) {
+    public PowerPlant buildPowerPlant(@PathVariable String shortName, @RequestBody BuildPowerPlantRequest request) {
         PowerCompany company = getRequiredPowerCompany(shortName);
+        PowerPlant powerPlant = company.buildPowerPlant(Money.of(request.initialBuildingCost(), "USD"), request.xCoordinate(), request.yCoordinate(), Money.of(request.powerProductionCost(), "USD"));
 
-        return company.buildPowerPlant(
-                Money.of(request.initialBuildingCost(), "USD"),
-                request.xCoordinate(),
-                request.yCoordinate(),
-                Money.of(request.powerProductionCost(), "USD")
-        );
+
+        return powerPlant;
     }
 
     @GetMapping("/power-companies/{shortName}/power-plants")
@@ -144,10 +147,7 @@ public class PowerGridController {
     }
 
     @GetMapping("/power-companies/{shortName}/power-plants/{powerPlantId}")
-    public PowerPlant getPowerPlant(
-            @PathVariable String shortName,
-            @PathVariable String powerPlantId
-    ) {
+    public PowerPlant getPowerPlant(@PathVariable String shortName, @PathVariable String powerPlantId) {
         return getRequiredPowerPlant(shortName, powerPlantId);
     }
 
@@ -156,19 +156,12 @@ public class PowerGridController {
     // -------------------------
 
     @PostMapping("/power-companies/{shortName}/power-plants/{powerPlantId}/substations")
-    public Substation buildSubstation(
-            @PathVariable String shortName,
-            @PathVariable String powerPlantId,
-            @RequestBody BuildSubstationRequest request
-    ) {
+    public Substation buildSubstation(@PathVariable String shortName, @PathVariable String powerPlantId, @RequestBody BuildSubstationRequest request) {
         PowerPlant powerPlant = getRequiredPowerPlant(shortName, powerPlantId);
+        Substation substation = powerPlant.buildSubstation(Money.of(request.initialBuildingCost(), "USD"), request.xCoordinate(), request.yCoordinate(), Money.of(request.recurringMaintenanceCost(), "USD"));
 
-        return powerPlant.buildSubstation(
-                Money.of(request.initialBuildingCost(), "USD"),
-                request.xCoordinate(),
-                request.yCoordinate(),
-                Money.of(request.recurringMaintenanceCost(), "USD")
-        );
+
+        return substation;
     }
 
     @GetMapping("/power-companies/{shortName}/substations")
@@ -178,11 +171,7 @@ public class PowerGridController {
     }
 
     @GetMapping("/power-companies/{shortName}/power-plants/{powerPlantId}/substations/{substationId}")
-    public Substation getSubstation(
-            @PathVariable String shortName,
-            @PathVariable String powerPlantId,
-            @PathVariable String substationId
-    ) {
+    public Substation getSubstation(@PathVariable String shortName, @PathVariable String powerPlantId, @PathVariable String substationId) {
         return getRequiredSubstation(shortName, powerPlantId, substationId);
     }
 
@@ -191,20 +180,12 @@ public class PowerGridController {
     // -------------------------
 
     @PostMapping("/power-companies/{shortName}/power-plants/{powerPlantId}/substations/{substationId}/transformers")
-    public Transformer buildTransformer(
-            @PathVariable String shortName,
-            @PathVariable String powerPlantId,
-            @PathVariable String substationId,
-            @RequestBody BuildTransformerRequest request
-    ) {
+    public Transformer buildTransformer(@PathVariable String shortName, @PathVariable String powerPlantId, @PathVariable String substationId, @RequestBody BuildTransformerRequest request) {
         Substation substation = getRequiredSubstation(shortName, powerPlantId, substationId);
+        Transformer transformer = substation.buildTransformer(Money.of(request.initialBuildingCost(), "USD"), request.xCoordinate(), request.yCoordinate(), Money.of(request.recurringMaintenanceCost(), "USD"));
 
-        return substation.buildTransformer(
-                Money.of(request.initialBuildingCost(), "USD"),
-                request.xCoordinate(),
-                request.yCoordinate(),
-                Money.of(request.recurringMaintenanceCost(), "USD")
-        );
+
+        return transformer;
     }
 
     @GetMapping("/power-companies/{shortName}/transformers")
@@ -214,12 +195,7 @@ public class PowerGridController {
     }
 
     @GetMapping("/power-companies/{shortName}/power-plants/{powerPlantId}/substations/{substationId}/transformers/{transformerId}")
-    public Transformer getTransformer(
-            @PathVariable String shortName,
-            @PathVariable String powerPlantId,
-            @PathVariable String substationId,
-            @PathVariable String transformerId
-    ) {
+    public Transformer getTransformer(@PathVariable String shortName, @PathVariable String powerPlantId, @PathVariable String substationId, @PathVariable String transformerId) {
         return getRequiredTransformer(shortName, powerPlantId, substationId, transformerId);
     }
 
@@ -228,27 +204,12 @@ public class PowerGridController {
     // -------------------------
 
     @PostMapping("/power-companies/{shortName}/power-plants/{powerPlantId}/substations/{substationId}/transformers/{transformerId}/customers")
-    public Customer addCustomer(
-            @PathVariable String shortName,
-            @PathVariable String powerPlantId,
-            @PathVariable String substationId,
-            @PathVariable String transformerId,
-            @RequestBody AddCustomerRequest request
-    ) {
-        Transformer transformer = getRequiredTransformer(
-                shortName,
-                powerPlantId,
-                substationId,
-                transformerId
-        );
+    public Customer addCustomer(@PathVariable String shortName, @PathVariable String powerPlantId, @PathVariable String substationId, @PathVariable String transformerId, @RequestBody AddCustomerRequest request) {
+        Transformer transformer = getRequiredTransformer(shortName, powerPlantId, substationId, transformerId);
+        Customer customer = transformer.addCustomer(request.name(), request.xCoordinate(), request.yCoordinate(), request.commercialResident(), request.powerUsagePerDay());
 
-        return transformer.addCustomer(
-                request.name(),
-                request.xCoordinate(),
-                request.yCoordinate(),
-                request.commercialResident(),
-                request.powerUsagePerDay()
-        );
+
+        return customer;
     }
 
     @GetMapping("/power-companies/{shortName}/customers")
@@ -258,19 +219,8 @@ public class PowerGridController {
     }
 
     @GetMapping("/power-companies/{shortName}/customers/{accountId}")
-    public Customer getCustomer(
-            @PathVariable String shortName,
-            @PathVariable String accountId
-    ) {
-        PowerCompany company = getRequiredPowerCompany(shortName);
-
-        for (Customer customer : company.getCustomers()) {
-            if (customer.getAccountId().equals(accountId)) {
-                return customer;
-            }
-        }
-
-        throw new RuntimeException("Customer not found: " + accountId);
+    public Customer getCustomer(@PathVariable String shortName, @PathVariable String accountId) {
+        return getRequiredCustomer(shortName, accountId);
     }
 
     // -------------------------
@@ -279,43 +229,44 @@ public class PowerGridController {
 
     @PostMapping("/gophers")
     public Gopher createGopher(@RequestBody CreateGopherRequest request) {
-        return app.createGopher(
-                request.name(),
-                request.xCoordinate(),
-                request.yCoordinate(),
-                request.destroyFrequency(),
-                request.severityLevel(),
-                toDate(request.creationDate())
-        );
+        Gopher gopher = app.createGopher(request.name(), request.xCoordinate(), request.yCoordinate(), request.destroyFrequency(), request.severityLevel(), toDate(request.creationDate()));
+
+
+        return gopher;
     }
 
     @GetMapping("/gophers")
-    public List<Gopher> getGopher() {
+    public List<Gopher> getGophers() {
         return app.getGophers();
     }
 
     @GetMapping("/gophers/{name}")
-    public Gopher getGopher(@RequestBody String name) {
-        return app.getGophers(name);
-    }
-
-    @PutMapping("/gophers/{name}/move")
-    public Gopher moveGopher(
-            @PathVariable String name,
-            @RequestBody MoveGopherRequest request
-    ) {
+    public Gopher getGopher(@PathVariable String name) {
         Gopher gopher = app.getGophers(name);
 
         if (gopher == null) {
             throw new RuntimeException("Gopher not found: " + name);
         }
-        gopher.moveGopher(request.xCoordinate(), request.yCoordinate(), toDate(request.date));
+
+        return gopher;
+    }
+
+    @PutMapping("/gophers/{name}/move")
+    public Gopher moveGopher(@PathVariable String name, @RequestBody MoveGopherRequest request) {
+        Gopher gopher = app.getGophers(name);
+
+        if (gopher == null) {
+            throw new RuntimeException("Gopher not found: " + name);
+        }
+
+        gopher.moveGopher(request.xCoordinate(), request.yCoordinate(), toDate(request.date()));
+
+
         return gopher;
     }
 
     @PutMapping("/gophers/{name}/move-random")
-    public Gopher moveGopherRandom(@PathVariable String name,
-                                   @RequestParam String date) {
+    public Gopher moveGopherRandom(@PathVariable String name, @RequestParam String date) {
         Gopher gopher = app.getGophers(name);
 
         if (gopher == null) {
@@ -323,6 +274,8 @@ public class PowerGridController {
         }
 
         gopher.moveGopher(toDate(date));
+
+
         return gopher;
     }
 
@@ -334,25 +287,21 @@ public class PowerGridController {
             throw new RuntimeException("Gopher not found: " + name);
         }
 
+
         return "Gopher removed";
     }
-
 
     // -------------------------
     // Billing Cycles
     // -------------------------
 
     @PostMapping("/power-companies/{shortName}/billing-cycles")
-    public BillingCycle createBillingCycle(
-            @PathVariable String shortName,
-            @RequestBody CreateBillingCycleRequest request
-    ) {
+    public BillingCycle createBillingCycle(@PathVariable String shortName, @RequestBody CreateBillingCycleRequest request) {
         PowerCompany company = getRequiredPowerCompany(shortName);
+        BillingCycle billingCycle = company.createBillingCycle(toDate(request.startDate()), toDate(request.endDate()));
 
-        return company.createBillingCycle(
-                toDate(request.startDate()),
-                toDate(request.endDate())
-        );
+
+        return billingCycle;
     }
 
     @GetMapping("/power-companies/{shortName}/billing-cycles")
@@ -362,26 +311,12 @@ public class PowerGridController {
     }
 
     @GetMapping("/power-companies/{shortName}/billing-cycles/{billingCycleId}")
-    public BillingCycle getBillingCycle(
-            @PathVariable String shortName,
-            @PathVariable String billingCycleId
-    ) {
-        PowerCompany company = getRequiredPowerCompany(shortName);
-
-        for (BillingCycle billingCycle : company.getBillingCycles()) {
-            if (billingCycle.getId().equals(billingCycleId)) {
-                return billingCycle;
-            }
-        }
-
-        throw new RuntimeException("BillingCycle not found: " + billingCycleId);
+    public BillingCycle getBillingCycle(@PathVariable String shortName, @PathVariable String billingCycleId) {
+        return getRequiredBillingCycle(shortName, billingCycleId);
     }
 
     @GetMapping("/power-companies/{shortName}/billing-cycles/{billingCycleId}/customer-bills")
-    public List<CustomerBill> getCustomerBills(
-            @PathVariable String shortName,
-            @PathVariable String billingCycleId
-    ) {
+    public List<CustomerBill> getCustomerBills(@PathVariable String shortName, @PathVariable String billingCycleId) {
         BillingCycle billingCycle = getRequiredBillingCycle(shortName, billingCycleId);
         return billingCycle.getCustomerBills();
     }
@@ -391,19 +326,14 @@ public class PowerGridController {
     // -------------------------
 
     @PostMapping("/power-companies/{shortName}/maintenance-issues")
-    public MaintenanceIssue createMaintenanceIssue(
-            @PathVariable String shortName,
-            @RequestBody CreateMaintenanceIssueRequest request
-    ) {
+    public MaintenanceIssue createMaintenanceIssue(@PathVariable String shortName, @RequestBody CreateMaintenanceIssueRequest request) {
         PowerCompany company = getRequiredPowerCompany(shortName);
         Facility facility = getRequiredFacility(shortName, request.facilityId());
 
-        return company.createMaintenanceIssue(
-                request.severityLevel(),
-                facility,
-                request.description(),
-                toDate(request.issueDate())
-        );
+        MaintenanceIssue issue = company.createMaintenanceIssue(request.severityLevel(), facility, request.description(), toDate(request.issueDate()));
+
+
+        return issue;
     }
 
     @GetMapping("/power-companies/{shortName}/maintenance-issues")
@@ -413,12 +343,8 @@ public class PowerGridController {
     }
 
     @GetMapping("/power-companies/{shortName}/maintenance-issues/{maintenanceIssueId}")
-    public MaintenanceIssue getMaintenanceIssue(
-            @PathVariable String shortName,
-            @PathVariable String maintenanceIssueId
-    ) {
+    public MaintenanceIssue getMaintenanceIssue(@PathVariable String shortName, @PathVariable String maintenanceIssueId) {
         PowerCompany company = getRequiredPowerCompany(shortName);
-
         MaintenanceIssue issue = company.getMaintenanceIssues(maintenanceIssueId);
 
         if (issue == null) {
@@ -429,14 +355,9 @@ public class PowerGridController {
     }
 
     @PostMapping("/power-companies/{shortName}/maintenance-issues/{maintenanceIssueId}/assign-employee/{employeeId}")
-    public MaintenanceIssue assignEmployeeToMaintenanceIssue(
-            @PathVariable String shortName,
-            @PathVariable String maintenanceIssueId,
-            @PathVariable String employeeId
-    ) {
+    public MaintenanceIssue assignEmployeeToMaintenanceIssue(@PathVariable String shortName, @PathVariable String maintenanceIssueId, @PathVariable String employeeId) {
         PowerCompany company = getRequiredPowerCompany(shortName);
         Employee employee = getRequiredEmployee(employeeId);
-
         MaintenanceIssue issue = company.getMaintenanceIssues(maintenanceIssueId);
 
         if (issue == null) {
@@ -444,6 +365,7 @@ public class PowerGridController {
         }
 
         issue.assignEmployee(employee);
+
 
         return issue;
     }
@@ -484,13 +406,8 @@ public class PowerGridController {
         throw new RuntimeException("PowerPlant not found: " + powerPlantId);
     }
 
-    private Substation getRequiredSubstation(
-            String shortName,
-            String powerPlantId,
-            String substationId
-    ) {
+    private Substation getRequiredSubstation(String shortName, String powerPlantId, String substationId) {
         PowerPlant powerPlant = getRequiredPowerPlant(shortName, powerPlantId);
-
         Substation substation = powerPlant.getSubstations(substationId);
 
         if (substation == null) {
@@ -500,14 +417,8 @@ public class PowerGridController {
         return substation;
     }
 
-    private Transformer getRequiredTransformer(
-            String shortName,
-            String powerPlantId,
-            String substationId,
-            String transformerId
-    ) {
+    private Transformer getRequiredTransformer(String shortName, String powerPlantId, String substationId, String transformerId) {
         Substation substation = getRequiredSubstation(shortName, powerPlantId, substationId);
-
         Transformer transformer = substation.getTransformers(transformerId);
 
         if (transformer == null) {
@@ -541,12 +452,16 @@ public class PowerGridController {
         throw new RuntimeException("Facility not found: " + facilityId);
     }
 
-    private Date toDate(String date) {
-        return Date.from(
-                LocalDate.parse(date)
-                        .atStartOfDay(ZoneId.systemDefault())
-                        .toInstant()
-        );
+    private Customer getRequiredCustomer(String shortName, String accountId) {
+        PowerCompany company = getRequiredPowerCompany(shortName);
+
+        for (Customer customer : company.getCustomers()) {
+            if (customer.getAccountId().equals(accountId)) {
+                return customer;
+            }
+        }
+
+        throw new RuntimeException("Customer not found: " + accountId);
     }
 
     private BillingCycle getRequiredBillingCycle(String shortName, String billingCycleId) {
@@ -559,6 +474,10 @@ public class PowerGridController {
         }
 
         throw new RuntimeException("BillingCycle not found: " + billingCycleId);
+    }
+
+    private Date toDate(String date) {
+        return Date.from(LocalDate.parse(date).atStartOfDay(ZoneId.systemDefault()).toInstant());
     }
 
     // -------------------------
@@ -625,7 +544,6 @@ public class PowerGridController {
             int yCoordinate,
             String date
     ) {}
-
 
     public record CreateBillingCycleRequest(
             String startDate,
