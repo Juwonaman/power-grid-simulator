@@ -38,7 +38,7 @@ useEffect(() => {
   }
 
   const payload = {
-    name: gopher.name || `Gopher ${gophers.length + 1}`,
+    name: gopher.name || `Gopher${gophers.length + 1}`,
     xCoordinate: Number(gopher.xCoordinate),
     yCoordinate: Number(gopher.yCoordinate),
     destroyFrequency: Number(gopher.destroyFrequency),

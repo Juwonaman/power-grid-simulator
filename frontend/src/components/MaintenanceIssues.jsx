@@ -1,12 +1,26 @@
-import React, { useState, useMemo } from "react";
-
+import React, { useEffect, useState, useMemo } from "react";
 const EMPLOYEE_OPTIONS = ["John Smith", "Jane Doe", "Mike Johnson", "Sarah Williams"];
+const API_URL = "http://localhost:8080/api";
+const COMPANY = "C1";
+
+
 
 function MaintenanceIssues({ issues = [], allFacilities = [], gridData = {}, appendAudit }) {
     const [assignedEmployees, setAssignedEmployees] = useState({});
     const [selectedCompanyId, setSelectedCompanyId] = useState(
       gridData.companies?.[0] ? String(gridData.companies[0].id) : ""
     );
+    const [backendIssues, setBackendIssues] = useState(issues);
+
+const fetchMaintenanceIssues = async () => {
+  const res = await fetch(`${API_URL}/power-companies/${COMPANY}/maintenance-issues`);
+  const data = await res.json();
+  setBackendIssues(data);
+};
+
+useEffect(() => {
+  fetchMaintenanceIssues();
+}, []);
 
   const companyFacilities = useMemo(() => {
     if (!gridData.plants || !gridData.substations || !gridData.transformers) {
@@ -67,8 +81,8 @@ function MaintenanceIssues({ issues = [], allFacilities = [], gridData = {}, app
           </tr>
         </thead>
         <tbody>
-          {issues.map((issue) => (
-            <tr key={issue.id}>
+{backendIssues.map((issue) => (
+              <tr key={issue.id}>
               <td>{issue.id}</td>
               <td>{issue.status}</td>
               <td>
