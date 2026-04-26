@@ -14,11 +14,11 @@ public class PowerCompany {
     private final Money commercialRate;
     private final Money residentialRate;
 
-    private HashMap<String, Customer> customers = new HashMap<>();
-    private HashMap<String, Employee>  employees = new HashMap<>();
-    private HashMap<String, PowerPlant> powerPlants =new HashMap<>();
-    private HashMap<String, MaintenanceIssue> maintenanceIssues = new HashMap<>();
-    private HashMap<String, BillingCycle> billingCycles = new HashMap<>();
+    private HashMap<String, Customer> customers;
+    private HashMap<String, Employee>  employees;
+    private HashMap<String, PowerPlant> powerPlants;
+    private HashMap<String, MaintenanceIssue> maintenanceIssues;
+    private HashMap<String, BillingCycle> billingCycles;
     private Money totalCosts;
     private Money revenue;
 
@@ -30,6 +30,12 @@ public class PowerCompany {
         this.shortName = shortName;
         this.commercialRate = commercialRate;
         this.residentialRate = residentialRate;
+
+        this.customers = new HashMap<>();
+        this.employees = new HashMap<>();
+        this.powerPlants =new HashMap<>();
+        this.maintenanceIssues = new HashMap<>();
+        this.billingCycles = new HashMap<>();
     }
 
     public String getLongName() {
@@ -76,14 +82,12 @@ public class PowerCompany {
         return new ArrayList<>(billingCycles.values());
     }
 
-    public PowerPlant buildPowerPlant(Money initialBuildingCost, int xCoordinate, int yCoordinate, int maxDistance, int maxConnections,
-                                      Money powerProductionCost){
+    public PowerPlant buildPowerPlant(Money initialBuildingCost, int xCoordinate, int yCoordinate, Money powerProductionCost){
 
         if (!grid.getItemsAt(xCoordinate, yCoordinate).isEmpty()){
             throw new RuntimeException("Object Already Exists at this Location");
         }
-        PowerPlant powerPlant = new PowerPlant(initialBuildingCost, xCoordinate, yCoordinate, maxDistance, maxConnections,
-        powerProductionCost, this);
+        PowerPlant powerPlant = new PowerPlant(initialBuildingCost, xCoordinate, yCoordinate, powerProductionCost, this);
 
         this.powerPlants.put(powerPlant.getId(), powerPlant);
         grid.placeItem(powerPlant,xCoordinate, yCoordinate);
@@ -91,17 +95,25 @@ public class PowerCompany {
 
     }
 
-    public boolean hireEmployee(Employee employee){
+    public boolean hireEmployee(Employee employee, Date startDate){
         if (employee.getPowerCompany() != null){
             throw new RuntimeException("Employee is already hired at another Company");
         }
 
         employees.put(employee.getId(), employee);
+        employee.setStartDate(startDate);
         employee.setPowerCompany(this);
         return true;
     }
 
     public boolean fireEmployee(Employee employee){
+
+        if (employee.getPowerCompany() == null || !employee.getPowerCompany().getShortName().equalsIgnoreCase(this.shortName)) {
+            throw new RuntimeException("Employee does not work for this company");
+        }
+
+        employee.setStartDate(null);
+        employee.setPowerCompany(null);
         employees.remove(employee.getId());
         return true;
     }
@@ -126,9 +138,9 @@ public class PowerCompany {
         return transformers;
     }
 
-    protected Customer addCustomer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident, Transformer transformer){
+    protected Customer addCustomer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident, Transformer transformer, int powerUsagePerDay){
         //check for exitsing customer
-        Customer customer = new Customer(name, xCoordinate, yCoordinate, isCommercialResident, transformer);
+        Customer customer = new Customer(name, xCoordinate, yCoordinate, isCommercialResident, transformer, powerUsagePerDay);
         customers.put(customer.getAccountId(), customer);
         grid.placeItem(customer,xCoordinate, yCoordinate);
         return customer;
@@ -152,7 +164,7 @@ public class PowerCompany {
 
         for (BillingCycle billingCycle: this.getBillingCycles()){
             for (CustomerBill bill: billingCycle.getCustomerBills()){
-                amountPaid.add(bill.getAmountDue());
+                amountPaid = amountPaid.add(bill.getAmountDue());
             }
         }
 
@@ -180,55 +192,72 @@ public class PowerCompany {
         }
         for (Transformer transformer : this.getTransformers()){
             combinedInitialBuildCosts = combinedInitialBuildCosts.add(transformer.getInitialBuildingCost());
-            combinedInitialBuildCosts = combinedMaintenanceCosts.add(transformer.getRecurringMaintenanceCost());
+            combinedMaintenanceCosts = combinedMaintenanceCosts.add(transformer.getRecurringMaintenanceCost());
         }
 
         for (MaintenanceIssue maintenanceIssue : maintenanceIssues.values()){
-            combinedEmployeeCosts = combinedEmployeeCosts.add(maintenanceIssue.getAmountDue());
+            if (maintenanceIssue.isIssueResolved()) {
+                combinedEmployeeCosts = combinedEmployeeCosts.add(maintenanceIssue.getAmountDue());
+            }
         }
 
         this.totalCosts = combinedInitialBuildCosts.add(combinedPowerProductionCosts).add(combinedMaintenanceCosts).add(combinedEmployeeCosts);
     }
 
-    public MaintenanceIssue createMaintenanceIssue(SeverityLevel severityLevel, Facility facility, String description){
-        MaintenanceIssue maintenanceIssue = new MaintenanceIssue(severityLevel, facility,description);
+    public MaintenanceIssue createMaintenanceIssue(SeverityLevel severityLevel, Facility facility, String description, Date issueDate) {
+        MaintenanceIssue maintenanceIssue = new MaintenanceIssue(severityLevel, facility, description, issueDate);
         this.maintenanceIssues.put(maintenanceIssue.getId(), maintenanceIssue);
         return maintenanceIssue;
     }
 
-    public BillingCycle createBillingCycle(Date startDate, Date endDate){
+    public BillingCycle createBillingCycle(Date startDate, Date endDate) {
 
-        for (BillingCycle existingBillingCycle: billingCycles.values()){
-            if (startDate.equals(existingBillingCycle.getStartDate())){
+        if (startDate == null || endDate == null) {
+            throw new RuntimeException("Billing cycle start and end dates are required");
+        }
+
+        if (!startDate.before(endDate)) {
+            throw new RuntimeException("Billing cycle start date must be before end date");
+        }
+
+        validateNoUnresolvedMaintenanceIssues(endDate);
+
+        for (BillingCycle existingBillingCycle : billingCycles.values()) {
+            if (startDate.equals(existingBillingCycle.getStartDate())) {
                 throw new RuntimeException("A BillingCycle with this start date already exists");
             }
-            if (endDate.equals(existingBillingCycle.getEndDate())){
+            if (endDate.equals(existingBillingCycle.getEndDate())) {
                 throw new RuntimeException("A BillingCycle with this end date already exists");
             }
+            boolean overlaps = startDate.before(existingBillingCycle.getEndDate()) && endDate.after(existingBillingCycle.getStartDate());
+
+            if (overlaps) {
+                throw new RuntimeException("Billing cycle overlaps an existing billing cycle");
+            }
+
         }
 
         BillingCycle billingCycle = new BillingCycle(startDate, endDate, this);
 
-        try{
-//            List<MaintenanceIssue> maintenanceIssuesInBillingCycle = new ArrayList<>();
-//            for (MaintenanceIssue maintenanceIssue : maintenanceIssues.values()){
-//                if(maintenanceIssue.get)
-//
-//                maintenanceIssuesInBillingCycle.add(maintenanceIssue);
-//            }
+        billingCycle.generateCustomerBills(this.getCustomers());
 
-            billingCycle.generateCustomerBills(this.getCustomers());
+        for (PowerPlant powerPlant : getPowerPlants()) {
+            powerPlant.calculateTotalPowerGeneratedPerBillingCycle(billingCycle);
+        }
 
-            for (PowerPlant powerPlant : getPowerPlants()){
-                powerPlant.calculateTotalPowerGeneratedPerBillingCycle(billingCycle, this.getMaintenanceIssues());
-            }
-            this.billingCycles.put(billingCycle.getId(), billingCycle);
-
-        }  catch (Exception e) {
-        System.out.println(e.getMessage());
-    }
+        this.billingCycles.put(billingCycle.getId(), billingCycle);
         this.calculateRevenue();
+
         return billingCycle;
+    }
+
+    private void validateNoUnresolvedMaintenanceIssues(Date billingCycleEndDate) {
+        for (MaintenanceIssue issue : maintenanceIssues.values()) {
+            if (!issue.isIssueResolved() && issue.getIssueDate().before(billingCycleEndDate)) {
+                throw new RuntimeException("Cannot create billing cycle because unresolved maintenance issue exists: " + issue.getId()
+                );
+            }
+        }
     }
 
 }

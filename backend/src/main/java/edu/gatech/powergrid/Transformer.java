@@ -6,14 +6,12 @@ import java.util.HashMap;
 
 public class Transformer extends Facility {
 
-    //Consider Adding canceled customer
-
     private Money recurringMaintenanceCost;
     private HashMap<String, Customer> customers;
     private final Substation substation;
 
-    public Transformer(Money initialBuildingCost, int xCoordinate, int yCoordinate, int maxDistance, int maxConnections, Money recurringMaintenanceCost, Substation substation) {
-        super(initialBuildingCost, xCoordinate, yCoordinate, maxDistance, maxConnections);
+    public Transformer(Money initialBuildingCost, int xCoordinate, int yCoordinate, Money recurringMaintenanceCost, Substation substation) {
+        super(initialBuildingCost, xCoordinate, yCoordinate);
         this.recurringMaintenanceCost = recurringMaintenanceCost;
         this.substation = substation;
         this.customers = new HashMap<>();
@@ -25,11 +23,18 @@ public class Transformer extends Facility {
     }
 
     @Override
-    boolean validateMaxConnections() {
-        return customers.size() < this.maxConnections;
+    public boolean validateMaxDistance(int connectionXCoordinate, int connectionYCoordinate){
+        double distance = Math.sqrt(Math.pow(connectionXCoordinate - this.xCoordinate, 2) + Math.pow(connectionYCoordinate - this.yCoordinate, 2));
+        return !(distance > PowerGridConfig.MAX_TRAN_TO_CUST_DISTANCE);
     }
 
-    Customer addCustomer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident) {
+
+    @Override
+    boolean validateMaxConnections() {
+        return customers.size() < PowerGridConfig.MAX_TRANSFORMER_CONNECTIONS;
+    }
+
+    public Customer addCustomer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident, int powerUsagePerday) {
         //Add check if customer already exists - add to all other facilities
 
         if (!grid.isValidPosition(xCoordinate, yCoordinate)){
@@ -41,14 +46,14 @@ public class Transformer extends Facility {
         }
         if (validateMaxConnections()){
             if (validateMaxDistance(xCoordinate, yCoordinate)){
-                Customer customer = substation.getPowerPlant().getPowerCompany().addCustomer(name, xCoordinate, yCoordinate, isCommercialResident, this);
+                Customer customer = substation.getPowerPlant().getPowerCompany().addCustomer(name, xCoordinate, yCoordinate, isCommercialResident, this,powerUsagePerday);
                 customers.put(customer.getAccountId(), customer);
                 return customer;
             } else {
-                throw new RuntimeException("Customer is too far from Transformer" + this.getMaxConnections());
+                throw new RuntimeException("Customer is too far from Transformer" +  PowerGridConfig.MAX_TRAN_TO_CUST_DISTANCE);
             }
         } else {
-            throw new RuntimeException("Transformer has reached connections limit:" + this.getMaxConnections());
+            throw new RuntimeException("Transformer has reached connections limit:" + PowerGridConfig.MAX_TRANSFORMER_CONNECTIONS);
         }
     }
 

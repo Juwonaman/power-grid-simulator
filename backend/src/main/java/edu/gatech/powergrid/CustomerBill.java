@@ -3,7 +3,6 @@ package edu.gatech.powergrid;
 import org.javamoney.moneta.Money;
 
 import java.util.Date;
-import java.util.HashMap;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -11,7 +10,6 @@ public class CustomerBill {
 
     private final String id;
     private Money amountDue;
-    private boolean isPaid;
     private final Customer customer;
     private Money powerUsageCost;
     private Money maintenanceCost;
@@ -25,14 +23,6 @@ public class CustomerBill {
         this.calculatePowerUsageCost();
         this.calculateMaintenanceCost();
         this.calculateAmountDue();
-    }
-
-    public boolean isPaid() {
-        return isPaid;
-    }
-
-    public void setPaid(boolean paid) {
-        isPaid = paid;
     }
 
     public String getId() {
@@ -100,6 +90,11 @@ public class CustomerBill {
         }
 
         int totalCustomersCount = this.billingCycle.getPowerCompany().getCustomers().size();
+
+        if (totalCustomersCount == 0) {
+            throw new RuntimeException("No Customers, cannot create Customer Bill");
+        }
+
         this.maintenanceCost = recurringMaintenanceCost.divide(totalCustomersCount);
     }
 
@@ -119,11 +114,33 @@ public class CustomerBill {
                             issueFacility == customerPowerPlant;
 
             if (affectsCustomer) {
-                outageHours += issue.getHourlyRequirement();
+                outageHours += calculateOutageHoursDuringBillingCycle(issue);
             }
         }
 
         return outageHours;
+    }
+
+    private double calculateOutageHoursDuringBillingCycle(MaintenanceIssue issue) {
+        Date issueStart = issue.getIssueDate();
+        Date issueEnd = issue.getResolvedDate();
+
+        if (issueEnd == null) {
+            return 0;
+        }
+
+        Date billingStart = billingCycle.getStartDate();
+        Date billingEnd = billingCycle.getEndDate();
+
+        if (!issueStart.before(billingEnd) || !issueEnd.after(billingStart)) {
+            return 0;
+        }
+
+        Date overlapStart = issueStart.after(billingStart) ? issueStart : billingStart;
+        Date overlapEnd = issueEnd.before(billingEnd) ? issueEnd : billingEnd;
+
+        long overlapMillis = overlapEnd.getTime() - overlapStart.getTime();
+        return overlapMillis / (1000.0 * 60 * 60);
     }
 
     public void calculateAmountDue(){

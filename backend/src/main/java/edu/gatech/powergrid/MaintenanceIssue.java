@@ -2,6 +2,7 @@ package edu.gatech.powergrid;
 
 import org.javamoney.moneta.Money;
 
+import java.util.Date;
 import java.util.UUID;
 
 public class MaintenanceIssue {
@@ -15,9 +16,11 @@ public class MaintenanceIssue {
     private final Facility facility;
     private boolean issueResolved;
     private final SeverityLevel severityLevel;
+    private final Date issueDate;
+    private Date resolvedDate;
 
 
-    public MaintenanceIssue(SeverityLevel severityLevel, Facility facility, String description) {
+    public MaintenanceIssue(SeverityLevel severityLevel, Facility facility, String description, Date issueDate) {
         this.id = UUID.randomUUID().toString();
         this.severityLevel = severityLevel;
         this.hourlyRequirement = severityLevel.getRandomHours();
@@ -25,6 +28,9 @@ public class MaintenanceIssue {
         this.facility = facility;
         this.description = description;
         this.issueResolved = false;
+        this.issueDate = issueDate;
+        this.resolvedDate = null;
+        this.employee = null;
     }
 
     public String getId() {
@@ -78,6 +84,14 @@ public class MaintenanceIssue {
         this.amountDue = (this.employee.getHourlyRate().multiply(this.hourlyRequirement)).add(this.materialsCost);
     }
 
+    public Date getIssueDate() {
+        return issueDate;
+    }
+
+    public Date getResolvedDate() {
+        return resolvedDate;
+    }
+
     public String getDescription() {
         return description;
     }
@@ -90,14 +104,30 @@ public class MaintenanceIssue {
         return severityLevel;
     }
 
-    public void assignEmployee(Employee employee){
-        if (employee.getPowerCompany().getShortName().equalsIgnoreCase(this.facility.getPowerCompany().getShortName())){
-            this.setEmployee(employee);
+    public void assignEmployee(Employee employee) {
+
+        if (this.isIssueResolved() || this.employee != null){
+            throw new RuntimeException("Maintenance issue is already assigned and resolved");
         }
-        else {
-            throw new RuntimeException("Employee Must work for PowerCompany");
+
+        if (employee.getPowerCompany() == null || !employee.getPowerCompany().getShortName().equalsIgnoreCase(this.facility.getPowerCompany().getShortName())) {
+            throw new RuntimeException("Employee Must work for PowerCompany before being assigned to a maintenance issue");
         }
+
+        if (employee.getStartDate().after(this.issueDate)) {
+            throw new RuntimeException("Employee start date must be before the maintenance issue date");
+        }
+
+        this.setEmployee(employee);
         this.calculateAmountDue();
+        this.resolvedDate = calculateResolvedDate();
         this.setIssueResolved(true);
+    }
+
+    private Date calculateResolvedDate() {
+        long issueTimeMillis = this.issueDate.getTime();
+        long repairTimeMillis = this.hourlyRequirement * 60L * 60L * 1000L;
+
+        return new Date(issueTimeMillis + repairTimeMillis);
     }
 }

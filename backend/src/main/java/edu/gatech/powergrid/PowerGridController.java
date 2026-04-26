@@ -56,6 +56,13 @@ public class PowerGridController {
         return getRequiredPowerCompany(shortName);
     }
 
+    @GetMapping("/power-companies/{shortName}/financial-summary")
+    public PowerCompany getFinancialSummary(@PathVariable String shortName) {
+        PowerCompany company = getRequiredPowerCompany(shortName);
+        company.calculateRevenue();
+        return company;
+    }
+
     // -------------------------
     // Employees
     // -------------------------
@@ -64,7 +71,6 @@ public class PowerGridController {
     public Employee createEmployee(@RequestBody CreateEmployeeRequest request) {
         return app.createEmployee(
                 request.name(),
-                toDate(request.startDate()),
                 Money.of(request.hourlyRate(), "USD")
         );
     }
@@ -88,12 +94,13 @@ public class PowerGridController {
     @PostMapping("/power-companies/{shortName}/employees/{employeeId}/hire")
     public String hireEmployee(
             @PathVariable String shortName,
-            @PathVariable String employeeId
+            @PathVariable String employeeId,
+            @RequestParam String hiringDate
     ) {
         PowerCompany company = getRequiredPowerCompany(shortName);
         Employee employee = getRequiredEmployee(employeeId);
 
-        company.hireEmployee(employee);
+        company.hireEmployee(employee, toDate(hiringDate));
 
         return "Employee hired";
     }
@@ -126,8 +133,6 @@ public class PowerGridController {
                 Money.of(request.initialBuildingCost(), "USD"),
                 request.xCoordinate(),
                 request.yCoordinate(),
-                request.maxDistance(),
-                request.maxConnections(),
                 Money.of(request.powerProductionCost(), "USD")
         );
     }
@@ -162,8 +167,6 @@ public class PowerGridController {
                 Money.of(request.initialBuildingCost(), "USD"),
                 request.xCoordinate(),
                 request.yCoordinate(),
-                request.maxDistance(),
-                request.maxConnections(),
                 Money.of(request.recurringMaintenanceCost(), "USD")
         );
     }
@@ -200,8 +203,6 @@ public class PowerGridController {
                 Money.of(request.initialBuildingCost(), "USD"),
                 request.xCoordinate(),
                 request.yCoordinate(),
-                request.maxDistance(),
-                request.maxConnections(),
                 Money.of(request.recurringMaintenanceCost(), "USD")
         );
     }
@@ -245,7 +246,8 @@ public class PowerGridController {
                 request.name(),
                 request.xCoordinate(),
                 request.yCoordinate(),
-                request.commercialResident()
+                request.commercialResident(),
+                request.powerUsagePerDay()
         );
     }
 
@@ -253,6 +255,22 @@ public class PowerGridController {
     public List<Customer> getCustomers(@PathVariable String shortName) {
         PowerCompany company = getRequiredPowerCompany(shortName);
         return company.getCustomers();
+    }
+
+    @GetMapping("/power-companies/{shortName}/customers/{accountId}")
+    public Customer getCustomer(
+            @PathVariable String shortName,
+            @PathVariable String accountId
+    ) {
+        PowerCompany company = getRequiredPowerCompany(shortName);
+
+        for (Customer customer : company.getCustomers()) {
+            if (customer.getAccountId().equals(accountId)) {
+                return customer;
+            }
+        }
+
+        throw new RuntimeException("Customer not found: " + accountId);
     }
 
     // -------------------------
@@ -266,69 +284,59 @@ public class PowerGridController {
                 request.xCoordinate(),
                 request.yCoordinate(),
                 request.destroyFrequency(),
-                request.severityLevel()
+                request.severityLevel(),
+                toDate(request.creationDate())
         );
     }
 
-   @GetMapping("/gophers")
-public List<Gopher> getGophers() {
-    return app.getGophers();
-}
+    @GetMapping("/gophers")
+    public List<Gopher> getGopher() {
+        return app.getGophers();
+    }
 
     @GetMapping("/gophers/{name}")
-public Gopher getGopher(@PathVariable String name) {
-    return app.getGophers(name);
-}
-
-@PutMapping("/gophers/{name}/move")
-public Gopher moveGopher(
-        @PathVariable String name,
-        @RequestBody MoveGopherRequest request
-) {
-    Gopher gopher = app.getGophers(name);
-
-    if (gopher == null) {
-        throw new RuntimeException("Gopher not found: " + name);
+    public Gopher getGopher(@RequestBody String name) {
+        return app.getGophers(name);
     }
 
-    gopher.moveGopher(request.xCoordinate(), request.yCoordinate());
-    return gopher;
-}
+    @PutMapping("/gophers/{name}/move")
+    public Gopher moveGopher(
+            @PathVariable String name,
+            @RequestBody MoveGopherRequest request
+    ) {
+        Gopher gopher = app.getGophers(name);
 
-@PutMapping("/gophers/{name}/move-random")
-public Gopher moveGopherRandom(@PathVariable String name) {
-    Gopher gopher = app.getGophers(name);
-
-    if (gopher == null) {
-        throw new RuntimeException("Gopher not found: " + name);
+        if (gopher == null) {
+            throw new RuntimeException("Gopher not found: " + name);
+        }
+        gopher.moveGopher(request.xCoordinate(), request.yCoordinate(), toDate(request.date));
+        return gopher;
     }
 
-    gopher.moveGopher();
-    return gopher;
-}
+    @PutMapping("/gophers/{name}/move-random")
+    public Gopher moveGopherRandom(@PathVariable String name,
+                                   @RequestParam String date) {
+        Gopher gopher = app.getGophers(name);
 
-@PostMapping("/gophers/{name}/destroy")
-public Gopher runGopherDamageSimulation(@PathVariable String name) {
-    Gopher gopher = app.getGophers(name);
+        if (gopher == null) {
+            throw new RuntimeException("Gopher not found: " + name);
+        }
 
-    if (gopher == null) {
-        throw new RuntimeException("Gopher not found: " + name);
+        gopher.moveGopher(toDate(date));
+        return gopher;
     }
 
-    gopher.gopherDestroy();
-    return gopher;
-}
+    @DeleteMapping("/gophers/{name}")
+    public String deactivateGopher(@PathVariable String name) {
+        Gopher removed = app.removeGopher(name);
 
-@DeleteMapping("/gophers/{name}")
-public String deactivateGopher(@PathVariable String name) {
-    Gopher removed = app.removeGopher(name);
+        if (removed == null) {
+            throw new RuntimeException("Gopher not found: " + name);
+        }
 
-    if (removed == null) {
-        throw new RuntimeException("Gopher not found: " + name);
+        return "Gopher removed";
     }
 
-    return "Gopher removed";
-}
 
     // -------------------------
     // Billing Cycles
@@ -353,6 +361,31 @@ public String deactivateGopher(@PathVariable String name) {
         return company.getBillingCycles();
     }
 
+    @GetMapping("/power-companies/{shortName}/billing-cycles/{billingCycleId}")
+    public BillingCycle getBillingCycle(
+            @PathVariable String shortName,
+            @PathVariable String billingCycleId
+    ) {
+        PowerCompany company = getRequiredPowerCompany(shortName);
+
+        for (BillingCycle billingCycle : company.getBillingCycles()) {
+            if (billingCycle.getId().equals(billingCycleId)) {
+                return billingCycle;
+            }
+        }
+
+        throw new RuntimeException("BillingCycle not found: " + billingCycleId);
+    }
+
+    @GetMapping("/power-companies/{shortName}/billing-cycles/{billingCycleId}/customer-bills")
+    public List<CustomerBill> getCustomerBills(
+            @PathVariable String shortName,
+            @PathVariable String billingCycleId
+    ) {
+        BillingCycle billingCycle = getRequiredBillingCycle(shortName, billingCycleId);
+        return billingCycle.getCustomerBills();
+    }
+
     // -------------------------
     // Maintenance Issues
     // -------------------------
@@ -368,7 +401,8 @@ public String deactivateGopher(@PathVariable String name) {
         return company.createMaintenanceIssue(
                 request.severityLevel(),
                 facility,
-                request.description()
+                request.description(),
+                toDate(request.issueDate())
         );
     }
 
@@ -515,6 +549,18 @@ public String deactivateGopher(@PathVariable String name) {
         );
     }
 
+    private BillingCycle getRequiredBillingCycle(String shortName, String billingCycleId) {
+        PowerCompany company = getRequiredPowerCompany(shortName);
+
+        for (BillingCycle billingCycle : company.getBillingCycles()) {
+            if (billingCycle.getId().equals(billingCycleId)) {
+                return billingCycle;
+            }
+        }
+
+        throw new RuntimeException("BillingCycle not found: " + billingCycleId);
+    }
+
     // -------------------------
     // Request Records
     // -------------------------
@@ -523,10 +569,6 @@ public String deactivateGopher(@PathVariable String name) {
             int width,
             int height
     ) {}
-    public record MoveGopherRequest(
-        int xCoordinate,
-        int yCoordinate
-) {}
 
     public record CreatePowerCompanyRequest(
             String longName,
@@ -537,7 +579,6 @@ public String deactivateGopher(@PathVariable String name) {
 
     public record CreateEmployeeRequest(
             String name,
-            String startDate,
             double hourlyRate
     ) {}
 
@@ -545,8 +586,6 @@ public String deactivateGopher(@PathVariable String name) {
             double initialBuildingCost,
             int xCoordinate,
             int yCoordinate,
-            int maxDistance,
-            int maxConnections,
             double powerProductionCost
     ) {}
 
@@ -554,8 +593,6 @@ public String deactivateGopher(@PathVariable String name) {
             double initialBuildingCost,
             int xCoordinate,
             int yCoordinate,
-            int maxDistance,
-            int maxConnections,
             double recurringMaintenanceCost
     ) {}
 
@@ -563,8 +600,6 @@ public String deactivateGopher(@PathVariable String name) {
             double initialBuildingCost,
             int xCoordinate,
             int yCoordinate,
-            int maxDistance,
-            int maxConnections,
             double recurringMaintenanceCost
     ) {}
 
@@ -572,7 +607,8 @@ public String deactivateGopher(@PathVariable String name) {
             String name,
             int xCoordinate,
             int yCoordinate,
-            boolean commercialResident
+            boolean commercialResident,
+            int powerUsagePerDay
     ) {}
 
     public record CreateGopherRequest(
@@ -580,8 +616,16 @@ public String deactivateGopher(@PathVariable String name) {
             int xCoordinate,
             int yCoordinate,
             int destroyFrequency,
-            SeverityLevel severityLevel
+            SeverityLevel severityLevel,
+            String creationDate
     ) {}
+
+    public record MoveGopherRequest(
+            int xCoordinate,
+            int yCoordinate,
+            String date
+    ) {}
+
 
     public record CreateBillingCycleRequest(
             String startDate,
@@ -591,6 +635,7 @@ public String deactivateGopher(@PathVariable String name) {
     public record CreateMaintenanceIssueRequest(
             String facilityId,
             SeverityLevel severityLevel,
-            String description
+            String description,
+            String issueDate
     ) {}
 }

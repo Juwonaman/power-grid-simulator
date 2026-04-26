@@ -14,10 +14,9 @@ public class Employee {
     private PowerCompany powerCompany;
 
 
-    public Employee(String name, Date startDate, Money hourlyRate) {
+    public Employee(String name, Money hourlyRate) {
         this.name = name;
         this.id = UUID.randomUUID().toString();
-        this.startDate = startDate;
         this.hourlyRate = hourlyRate;
     }
 

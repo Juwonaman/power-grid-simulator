@@ -6,7 +6,7 @@ import org.javamoney.moneta.Money;
 import java.util.HashMap;
 import java.util.UUID;
 
-abstract class Facility {
+public abstract class Facility {
 
     Grid grid = Grid.getInstance();
 
@@ -15,16 +15,13 @@ abstract class Facility {
     protected int xCoordinate;
     protected int yCoordinate;
     protected HashMap<String, MaintenanceIssue> maintenanceIssues;
-    protected int maxDistance;
-    protected int maxConnections;
 
-    public Facility(Money initialBuildingCost, int xCoordinate, int yCoordinate, int maxDistance, int maxConnections) {
+    public Facility(Money initialBuildingCost, int xCoordinate, int yCoordinate) {
         this.id = UUID.randomUUID().toString();
         this.initialBuildingCost = initialBuildingCost;
         this.xCoordinate = xCoordinate;
         this.yCoordinate = yCoordinate;
-        this.maxDistance = maxDistance;
-        this.maxConnections = maxConnections;
+        this.maintenanceIssues = new HashMap<>();
     }
 
     public abstract PowerCompany getPowerCompany();
@@ -46,21 +43,9 @@ abstract class Facility {
     }
 
     abstract boolean validateMaxConnections();
-
-   public boolean validateMaxDistance(int connectionXCoordinate, int connectionYCoordinate){
-       double distance = Math.sqrt(Math.pow(connectionXCoordinate - this.xCoordinate, 2) + Math.pow(connectionYCoordinate - this.yCoordinate, 2));
-       return !(distance > this.maxDistance);
-   }
+    abstract public boolean validateMaxDistance(int connectionXCoordinate, int connectionYCoordinate);
 
     public HashMap<String, MaintenanceIssue> getMaintenanceIssues() {
         return maintenanceIssues;
-    }
-
-    public int getMaxDistance() {
-        return maxDistance;
-    }
-
-    public int getMaxConnections() {
-        return maxConnections;
     }
 }

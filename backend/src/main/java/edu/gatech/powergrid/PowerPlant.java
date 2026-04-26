@@ -13,9 +13,8 @@ public class PowerPlant extends Facility {
     private HashMap<String, Substation> substations;
     private final PowerCompany powerCompany;
 
-    public PowerPlant(Money initialBuildingCost, int xCoordinate, int yCoordinate, int maxDistance, int maxConnections,
-                      Money powerProductionCost, PowerCompany powerCompany) {
-        super(initialBuildingCost, xCoordinate, yCoordinate, maxDistance, maxConnections);
+    public PowerPlant(Money initialBuildingCost, int xCoordinate, int yCoordinate, Money powerProductionCost, PowerCompany powerCompany) {
+        super(initialBuildingCost, xCoordinate, yCoordinate);
         this.powerProductionCost = powerProductionCost;
         this.powerCompany = powerCompany;
         this.totalPowerGeneratedPerBillingCycle = new HashMap<>();
@@ -32,16 +31,16 @@ public class PowerPlant extends Facility {
 
     @Override
     boolean validateMaxConnections() {
-        return substations.size() < this.maxConnections;
+        return substations.size() < PowerGridConfig.MAX_POWERPLANT_CONNECTIONS;
     }
 
+    @Override
+    public boolean validateMaxDistance(int connectionXCoordinate, int connectionYCoordinate){
+        double distance = Math.sqrt(Math.pow(connectionXCoordinate - this.xCoordinate, 2) + Math.pow(connectionYCoordinate - this.yCoordinate, 2));
+        return !(distance > PowerGridConfig.MAX_POPL_TO_SUB_DISTANCE);
+    }
 
-    public Substation buildSubstation(Money initialBuildingCost,
-                                          int xCoordinate,
-                                          int yCoordinate,
-                                          int maxDistance,
-                                          int maxConnections,
-                                          Money recurringMaintenanceCost){
+    public Substation buildSubstation(Money initialBuildingCost, int xCoordinate, int yCoordinate, Money recurringMaintenanceCost){
 
         if (!grid.isValidPosition(xCoordinate, yCoordinate)){
             throw new RuntimeException("Not a valid Grid location");
@@ -52,15 +51,15 @@ public class PowerPlant extends Facility {
         }
         if (validateMaxConnections()){
             if (validateMaxDistance(xCoordinate, yCoordinate)){
-                Substation substation = new Substation(initialBuildingCost, xCoordinate, yCoordinate, maxDistance, maxConnections, recurringMaintenanceCost, this);
+                Substation substation = new Substation(initialBuildingCost, xCoordinate, yCoordinate, recurringMaintenanceCost, this);
                 substations.put(substation.id, substation);
                 grid.placeItem(substation,xCoordinate, yCoordinate);
                 return substation;
         } else {
-                throw new RuntimeException("Substation is too far from PowerPlant" + this.getMaxConnections());
+                throw new RuntimeException("Substation is too far from PowerPlant" + PowerGridConfig.MAX_POWERPLANT_CONNECTIONS);
             }
         } else {
-            throw new RuntimeException("PowerPlant has reached connections limit:" + this.getMaxConnections());
+            throw new RuntimeException("PowerPlant has reached connections limit:" + PowerGridConfig.MAX_POPL_TO_SUB_DISTANCE);
         }
     }
 
@@ -80,7 +79,7 @@ public class PowerPlant extends Facility {
         return powerCompany;
     }
 
-    public double calculateTotalPowerGeneratedPerBillingCycle(BillingCycle billingCycle, List<MaintenanceIssue> maintenanceIssues){
+    public double calculateTotalPowerGeneratedPerBillingCycle(BillingCycle billingCycle){
         double totalPowerGenerated = 0;
 
         for(CustomerBill bill : billingCycle.getCustomerBills()){

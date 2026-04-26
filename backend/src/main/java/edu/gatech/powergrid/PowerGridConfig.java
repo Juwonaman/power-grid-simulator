@@ -1,7 +1,5 @@
 package edu.gatech.powergrid;
 
-import org.javamoney.moneta.Money;
-
 public class PowerGridConfig {
 
     private PowerGridConfig() {
@@ -27,9 +25,9 @@ public class PowerGridConfig {
     public static int CRUCIAL_MIN_MATERIAL_COST = 2000;
     public static int CRUCIAL_MAX_MATERIAL_COST = 10000;
 
-    public static int MAX_SUBSTATION_DISTANCE = 100;
-    public static int MAX_TRANSFORMER_DISTANCE = 100;
-    public static int MAX_CUSTOMER_DISTANCE = 100;
+    public static int MAX_POPL_TO_SUB_DISTANCE = 100;
+    public static int MAX_SUB_TO_TRAN_DISTANCE = 100;
+    public static int MAX_TRAN_TO_CUST_DISTANCE = 100;
 
     public static int MAX_POWERPLANT_CONNECTIONS = 20;
     public static int MAX_SUBSTATION_CONNECTIONS = 10;
@@ -104,16 +102,16 @@ public class PowerGridConfig {
         LOW_MIN_MATERIAL_COST = lowMinMaterialCost;
     }
 
-    public static void setMaxSubstationDistance(int maxSubstationDistance) {
-        MAX_SUBSTATION_DISTANCE = maxSubstationDistance;
+    public static void setMaxPoplToSubDistance(int maxPoplToSubDistance) {
+        MAX_POPL_TO_SUB_DISTANCE = maxPoplToSubDistance;
     }
 
-    public static void setMaxTransformerDistance(int maxTransformerDistance) {
-        MAX_TRANSFORMER_DISTANCE = maxTransformerDistance;
+    public static void setMaxSubToTranDistance(int maxSubToTranDistance) {
+        MAX_SUB_TO_TRAN_DISTANCE = maxSubToTranDistance;
     }
 
-    public static void setMaxCustomerDistance(int maxCustomerDistance) {
-        MAX_CUSTOMER_DISTANCE = maxCustomerDistance;
+    public static void setMaxTranToCustDistance(int maxTranToCustDistance) {
+        MAX_TRAN_TO_CUST_DISTANCE = maxTranToCustDistance;
     }
 
     public static void setMaxPowerplantConnections(int maxPowerplantConnections) {

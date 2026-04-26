@@ -18,17 +18,22 @@ public class Customer {
 
     Grid grid = Grid.getInstance();
 
-    public Customer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident, Transformer transformer) {
+    public Customer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident, Transformer transformer, int powerUsagePerDay) {
         this.name = name;
         this.accountId = UUID.randomUUID().toString();
         this.xCoordinate = xCoordinate;
         this.yCoordinate = yCoordinate;
         this.isCommercialResident = isCommercialResident;
         this.transformer = transformer;
+        this.powerUsagePerDay = powerUsagePerDay;
     }
 
-    public void calculatePowerUsage(){
-        this.powerUsagePerDay = 0;
+    public void setPowerUsage(int powerUsage){
+        this.powerUsagePerDay = powerUsage;
+    }
+
+    public int getPowerUsage(){
+        return this.powerUsagePerDay;
     }
 
     public int getxCoordinate() {

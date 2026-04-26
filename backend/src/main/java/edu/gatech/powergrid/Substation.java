@@ -13,8 +13,8 @@ public class Substation extends Facility {
     private HashMap<String, Transformer> transformers;
     private final PowerPlant powerPlant;
 
-    public Substation(Money initialBuildingCost, int xCoordinate, int yCoordinate, int maxDistance, int maxConnections, Money recurringMaintenanceCost, PowerPlant powerPlant) {
-        super(initialBuildingCost, xCoordinate, yCoordinate, maxDistance, maxConnections);
+    public Substation(Money initialBuildingCost, int xCoordinate, int yCoordinate, Money recurringMaintenanceCost, PowerPlant powerPlant) {
+        super(initialBuildingCost, xCoordinate, yCoordinate);
         this.recurringMaintenanceCost = recurringMaintenanceCost;
         this.powerPlant = powerPlant;
         this.transformers = new HashMap<>();
@@ -27,15 +27,18 @@ public class Substation extends Facility {
 
     @Override
     boolean validateMaxConnections() {
-        return transformers.size() < this.maxConnections;
+        return transformers.size() < PowerGridConfig.MAX_SUBSTATION_CONNECTIONS;
+
     }
 
-    public Transformer buildTransformer(Money initialBuildingCost,
-                                      int xCoordinate,
-                                      int yCoordinate,
-                                      int maxDistance,
-                                      int maxConnections,
-                                      Money recurringMaintenanceCost){
+    @Override
+    public boolean validateMaxDistance(int connectionXCoordinate, int connectionYCoordinate){
+        double distance = Math.sqrt(Math.pow(connectionXCoordinate - this.xCoordinate, 2) + Math.pow(connectionYCoordinate - this.yCoordinate, 2));
+        return !(distance > PowerGridConfig.MAX_SUB_TO_TRAN_DISTANCE);
+    }
+
+
+    public Transformer buildTransformer(Money initialBuildingCost, int xCoordinate, int yCoordinate, Money recurringMaintenanceCost){
 
         if (!grid.isValidPosition(xCoordinate, yCoordinate)){
             throw new RuntimeException("Not a valid Grid location");
@@ -46,15 +49,15 @@ public class Substation extends Facility {
         }
         if (validateMaxConnections()){
             if (validateMaxDistance(xCoordinate, yCoordinate)){
-                Transformer transformer = new Transformer(initialBuildingCost, xCoordinate, yCoordinate, maxDistance, maxConnections, recurringMaintenanceCost, this);
+                Transformer transformer = new Transformer(initialBuildingCost, xCoordinate, yCoordinate, recurringMaintenanceCost, this);
                 transformers.put(transformer.getId(), transformer);
                 grid.placeItem(transformer,xCoordinate, yCoordinate);
                 return transformer;
             } else {
-                throw new RuntimeException("Transformer is too far from Substation" + this.getMaxConnections());
+                throw new RuntimeException("Transformer is too far from Substation" + PowerGridConfig.MAX_SUB_TO_TRAN_DISTANCE);
             }
         } else {
-            throw new RuntimeException("Substation has reached connections limit:" + this.getMaxConnections());
+            throw new RuntimeException("Substation has reached connections limit:" + PowerGridConfig.MAX_SUBSTATION_CONNECTIONS);
         }
     }
 

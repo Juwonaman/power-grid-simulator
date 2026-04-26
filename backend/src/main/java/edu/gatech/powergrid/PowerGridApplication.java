@@ -52,18 +52,14 @@ public class PowerGridApplication {
         return powerCompany;
     }
 
-    public Employee createEmployee(String name, Date startDate, Money hourlyRate){
+    public Employee createEmployee(String name, Money hourlyRate){
         //Add error check if everything is the same as existing
-        Employee employee = new Employee(name, startDate, hourlyRate);
+        Employee employee = new Employee(name, hourlyRate);
         employees.put(employee.getId(), employee);
         return  employee;
     }
 
-    public Gopher createGopher(String name,
-                               int xCoordinate,
-                               int yCoordinate,
-                               int destroyFrequency,
-                               SeverityLevel severityLevel){
+    public Gopher createGopher(String name, int xCoordinate, int yCoordinate, int destroyFrequency, SeverityLevel severityLevel, Date creationDate){
 
         Grid grid = Grid.getInstance();
 
@@ -78,6 +74,8 @@ public class PowerGridApplication {
         Gopher gopher =  new Gopher(name, xCoordinate,yCoordinate, destroyFrequency, severityLevel);
         gophers.put(gopher.getName(), gopher);
         grid.placeItem(gopher,xCoordinate, yCoordinate);
+
+        gopher.gopherDestroy(creationDate);
 
         return gopher;
     }
@@ -94,8 +92,8 @@ public class PowerGridApplication {
         startSimulation(width, height);
     }
 
-    public MaintenanceIssue simulateMaintenanceIssue(Facility facility, SeverityLevel severityLevel, String description){
-        return facility.getPowerCompany().createMaintenanceIssue(severityLevel, facility, description);
+    public MaintenanceIssue simulateMaintenanceIssue(Facility facility, SeverityLevel severityLevel, String description, Date issueDate){
+        return facility.getPowerCompany().createMaintenanceIssue(severityLevel, facility, description, issueDate);
     }
     public Gopher removeGopher(String name) {
     return gophers.remove(name);
