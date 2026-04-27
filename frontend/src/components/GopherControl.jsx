@@ -96,6 +96,16 @@ function GopherControl({
     );
   }, [gridData?.employees, selectedCompany]);
 
+  const facilityLabelByBackendId = useMemo(() => {
+    const map = new Map();
+    companyFacilities.forEach((facility) => {
+      map.set(String(facility.id), facility.label);
+    });
+    return map;
+  }, [companyFacilities]);
+
+  const getDisplayIssueId = (index) => `MI-${String(index + 1).padStart(3, "0")}`;
+
   const fetchGophers = async () => {
     const res = await fetch(`${API_URL}/gophers`);
     const data = await res.json();
@@ -520,7 +530,7 @@ function GopherControl({
             </tr>
           </thead>
           <tbody>
-            {maintenanceIssues.map((issue) => {
+            {maintenanceIssues.map((issue, index) => {
               const issueId = issue.id;
               const issueEmployeeId = String(
                 issue.employee?.id || issue.employee?.employeeId || ""
@@ -528,8 +538,12 @@ function GopherControl({
               const selectedEmployeeId = selectedAssignments[issueId] || issueEmployeeId;
               return (
                 <tr key={issue.id}>
-                  <td>{issue.id}</td>
-                  <td>{issue.facility?.id || "N/A"}</td>
+                  <td title={issue.id}>{getDisplayIssueId(index)}</td>
+                  <td title={issue.facility?.id || ""}>
+                    {facilityLabelByBackendId.get(String(issue.facility?.id || "")) ||
+                      issue.facility?.id ||
+                      "N/A"}
+                  </td>
                   <td>{issue.severityLevel}</td>
                   <td>{issue.issueResolved ? "resolved" : "open"}</td>
                   <td>{issue.description}</td>
