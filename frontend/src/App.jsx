@@ -360,14 +360,6 @@ function App() {
     if (!Array.isArray(list)) {
       list = [];
     }
-    if (list.length === 0) {
-      await createCompanyInBackend(1);
-      const res2 = await fetch(`${API_URL}/power-companies`);
-      if (!res2.ok) {
-        throw new Error(`Failed to fetch companies: ${res2.status}`);
-      }
-      list = await res2.json();
-    }
 
     const sorted = [...list].sort((a, b) =>
       a.shortName.localeCompare(b.shortName)

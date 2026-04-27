@@ -35,6 +35,7 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
     gridData.companies[0] ? String(gridData.companies[0].id) : ""
   );
   const [companyTotalCosts, setCompanyTotalCosts] = useState(0);
+  const [openMaintenanceIssueCount, setOpenMaintenanceIssueCount] = useState(0);
 
   const companyPlants = useMemo(
     () =>
@@ -147,6 +148,46 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
   const financialsCompany = gridData.companies.find(
     (company) => String(company.id) === selectedFinancialsCompanyId
   );
+
+  useEffect(() => {
+    const fetchOpenMaintenanceIssueCount = async () => {
+      const companies = gridData.companies || [];
+      if (companies.length === 0) {
+        setOpenMaintenanceIssueCount(0);
+        return;
+      }
+      try {
+        const issueLists = await Promise.all(
+          companies.map(async (company) => {
+            if (!company.shortName) {
+              return [];
+            }
+            const response = await fetch(
+              `${API_URL}/power-companies/${encodeURIComponent(
+                company.shortName
+              )}/maintenance-issues`
+            );
+            if (!response.ok) {
+              return [];
+            }
+            const issues = await response.json();
+            return Array.isArray(issues) ? issues : [];
+          })
+        );
+        const openCount = issueLists
+          .flat()
+          .filter((issue) => issue?.issueResolved === false).length;
+        setOpenMaintenanceIssueCount(openCount);
+      } catch {
+        // Fallback to local shape when backend fetch fails
+        const fallback = (gridData.maintenanceIssues || []).filter(
+          (item) => item?.issueResolved === false || item?.status === "open"
+        ).length;
+        setOpenMaintenanceIssueCount(fallback);
+      }
+    };
+    fetchOpenMaintenanceIssueCount();
+  }, [gridData.companies, gridData.maintenanceIssues]);
 
   useEffect(() => {
     const fetchFinancialSummary = async () => {
@@ -293,11 +334,7 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
           <p>Active gophers: {gophers.length}</p>
           <p>
             Open maintenance issues:{" "}
-            {
-              gridData.maintenanceIssues.filter(
-                (item) => item.status === "open"
-              ).length
-            }
+            {openMaintenanceIssueCount}
           </p>
           <p>Failed facilities: {failedFacilities.length}</p>
           <p>Max damage range: {config.maxDamageRange}</p>
@@ -459,7 +496,7 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
           <div className="card">
             <h3>Damage & Impact Status</h3>
             <p><strong>Active Gophers:</strong> {gophers.length}</p>
-            <p><strong>Open Issues:</strong> {gridData.maintenanceIssues.filter((item) => item.status === "open").length}</p>
+            <p><strong>Open Issues:</strong> {openMaintenanceIssueCount}</p>
             <p><strong>Failed Facilities:</strong> {failedFacilities.length}</p>
             <p><strong>Max Damage Range:</strong> {config.maxDamageRange}</p>
             
