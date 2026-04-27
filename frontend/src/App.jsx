@@ -7,6 +7,8 @@ import AuditLog from "./components/AuditLog";
 import MaintenanceIssues from "./components/MaintenanceIssues";
 import "./App.css";
 
+const API_URL = "http://localhost:8080/api";
+
 const DEFAULT_CONFIG = {
   // Damage / Gopher Settings
   maxDamageRange: 25,
@@ -246,6 +248,69 @@ function App() {
     ]);
   };
 
+  const fetchCompaniesFromBackend = async () => {
+    const response = await fetch(`${API_URL}/power-companies`);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch companies: ${response.status}`);
+    }
+    return response.json();
+  };
+
+  const createCompanyInBackend = async (companyIndex) => {
+    const payload = {
+      longName: `Company ${companyIndex}`,
+      shortName: `C${companyIndex}`,
+      commercialRate: Number(config.commercialRate),
+      residentialRate: Number(config.residentialRate),
+    };
+
+    const response = await fetch(`${API_URL}/power-companies`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(errorText || `Failed to create company ${payload.shortName}`);
+    }
+  };
+
+  const syncCompanyCountWithBackend = async () => {
+    const companies = await fetchCompaniesFromBackend();
+
+    // Keep at least one company available on first load.
+    if (companies.length === 0) {
+      await createCompanyInBackend(1);
+      return 1;
+    }
+
+    return companies.length;
+  };
+
+  const addCompanyToBackend = async () => {
+    const existingCompanies = await fetchCompaniesFromBackend();
+    const existingShortNames = new Set(existingCompanies.map((entry) => entry.shortName));
+
+    let nextIndex = existingCompanies.length + 1;
+    while (existingShortNames.has(`C${nextIndex}`)) {
+      nextIndex += 1;
+    }
+
+    await createCompanyInBackend(nextIndex);
+
+    const updatedCompanies = await fetchCompaniesFromBackend();
+    const companyCount = updatedCompanies.length;
+
+    setConfig((previous) => ({
+      ...previous,
+      numberOfCompanies: companyCount,
+    }));
+    appendAudit("admin", `Added company ${`C${nextIndex}`} to backend`);
+
+    return companyCount;
+  };
+
   useEffect(() => {
     localStorage.setItem("grid-config", JSON.stringify(config));
   }, [config]);
@@ -258,6 +323,22 @@ function App() {
     setGridData(generateGridData(config));
     appendAudit("admin", "Grid data regenerated based on configuration");
   }, [config.numberOfCompanies, config.plantsPerCompany, config.substationsPerPlant, config.transformersPerSubstation, config.customersPerPlant, config.employeesPerCompany, config.residentialRate, config.commercialRate]);
+
+  useEffect(() => {
+    const initializeCompanyCount = async () => {
+      try {
+        const backendCount = await syncCompanyCountWithBackend();
+        setConfig((previous) => ({
+          ...previous,
+          numberOfCompanies: backendCount,
+        }));
+      } catch (error) {
+        appendAudit("admin", `Unable to sync companies from backend: ${error.message}`);
+      }
+    };
+
+    initializeCompanyCount();
+  }, []);
 
   useEffect(() => {
     localStorage.setItem("grid-gophers", JSON.stringify(gophers));
@@ -330,6 +411,7 @@ function App() {
             setConfig={setConfig}
             defaultConfig={DEFAULT_CONFIG}
             appendAudit={appendAudit}
+            addCompanyToBackend={addCompanyToBackend}
           />
         );
         case "maintenance":

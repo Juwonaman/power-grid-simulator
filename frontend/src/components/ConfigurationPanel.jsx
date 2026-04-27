@@ -1,6 +1,6 @@
 import React from "react";
 
-function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit }) {
+function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit, addCompanyToBackend }) {
   const handleChange = (event) => {
     const { name, value } = event.target;
     setConfig((prevConfig) => ({ ...prevConfig, [name]: value }));
@@ -158,12 +158,12 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit }) {
 
 <button
   type="button"
-  onClick={() => {
-    setConfig((prevConfig) => ({
-      ...prevConfig,
-      numberOfCompanies: Number(prevConfig.numberOfCompanies || 0) + 1,
-    }));
-    appendAudit("admin", "Added company to configuration");
+  onClick={async () => {
+    try {
+      await addCompanyToBackend();
+    } catch (error) {
+      alert(`Failed to add company: ${error.message}`);
+    }
   }}
 >
   Add Company
