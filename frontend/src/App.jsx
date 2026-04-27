@@ -39,12 +39,36 @@ const DEFAULT_CONFIG = {
   maxDamageRange: 25,
   gopherDamageIntensity: 12,
   gopherDamageLikelihood: 0.25,
+  gopherDamageProximity: 100,
   
   // Connection Limits
   maxPlantConnections: 5,
   maxSubstationConnections: 8,
   maxTransformerConnections: 4,
   maxDistance: 25,
+  maxPoplToSubDistance: 100,
+  maxSubToTranDistance: 100,
+  maxTranToCustDistance: 100,
+
+  // Maintenance Repair Hour Ranges
+  lowMinRepairHours: 1,
+  lowMaxRepairHours: 3,
+  mediumMinRepairHours: 4,
+  mediumMaxRepairHours: 8,
+  highMinRepairHours: 8,
+  highMaxRepairHours: 24,
+  crucialMinRepairHours: 24,
+  crucialMaxRepairHours: 72,
+
+  // Maintenance Material Cost Ranges
+  lowMinMaterialCost: 25,
+  lowMaxMaterialCost: 100,
+  mediumMinMaterialCost: 100,
+  mediumMaxMaterialCost: 500,
+  highMinMaterialCost: 500,
+  highMaxMaterialCost: 2000,
+  crucialMinMaterialCost: 2000,
+  crucialMaxMaterialCost: 10000,
   
   // Billing / Rates
   residentialRate: 0.12,

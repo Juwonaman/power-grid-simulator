@@ -1,5 +1,21 @@
 import React, { useEffect, useMemo, useState } from "react";
 
+const API_URL = "http://localhost:8080/api";
+
+const parseMoneyValue = (value) => {
+  if (value == null) return 0;
+  if (typeof value === "number") return value;
+  if (typeof value === "string") {
+    const n = parseFloat(value);
+    return Number.isNaN(n) ? 0 : n;
+  }
+  if (typeof value === "object") {
+    if (value.number != null) return Number(value.number);
+    if (value.numberStripped != null) return Number(value.numberStripped);
+  }
+  return 0;
+};
+
 function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimulation,checkandresolveissue,
  }) {
   const [selectedCompanyId, setSelectedCompanyId] = useState(
@@ -18,6 +34,7 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
   const [selectedFacilitiesCompanyId, setSelectedFacilitiesCompanyId] = useState(
     gridData.companies[0] ? String(gridData.companies[0].id) : ""
   );
+  const [companyTotalCosts, setCompanyTotalCosts] = useState(0);
 
   const companyPlants = useMemo(
     () =>
@@ -131,6 +148,31 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
     (company) => String(company.id) === selectedFinancialsCompanyId
   );
 
+  useEffect(() => {
+    const fetchFinancialSummary = async () => {
+      if (!financialsCompany?.shortName) {
+        setCompanyTotalCosts(0);
+        return;
+      }
+      try {
+        const response = await fetch(
+          `${API_URL}/power-companies/${encodeURIComponent(
+            financialsCompany.shortName
+          )}/financial-summary`
+        );
+        if (!response.ok) {
+          throw new Error(`Request failed: ${response.status}`);
+        }
+        const data = await response.json();
+        setCompanyTotalCosts(parseMoneyValue(data?.totalCosts));
+      } catch {
+        setCompanyTotalCosts(0);
+      }
+    };
+
+    fetchFinancialSummary();
+  }, [financialsCompany?.shortName, gridData.billingCycles.length]);
+
   const billingCompany = gridData.companies.find(
     (company) => String(company.id) === selectedBillingCompanyId
   );
@@ -161,16 +203,13 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
     );
     const totalCustomers = financialsCompanyCustomers.length;
     const avgCustomerBill = totalCustomers > 0 ? totalRevenue / totalCustomers : 0;
-    const totalMaintenanceCost = companyBillingCycle?.totalMaintenanceCost || 0;
-    const totalGenerationCost = companyBillingCycle?.totalGenerationCost || 0;
     return {
       totalRevenue,
-      totalMaintenanceCost,
-      totalGenerationCost,
+      totalCosts: companyTotalCosts,
       totalCustomers,
       avgCustomerBill,
     };
-  }, [financialsCompanyCustomers, companyBillingCycle]);
+  }, [financialsCompanyCustomers, companyTotalCosts]);
 
   // Get customers for selected billing company
   const billingCompanyCustomers = gridData.customers.filter((customer) => {
@@ -278,8 +317,7 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
             ))}
           </select>
           <p>Latest revenue: ${financialMetrics.totalRevenue.toFixed(2)}</p>
-          <p>Maintenance costs: ${financialMetrics.totalMaintenanceCost.toFixed(2)}</p>
-          <p>Generation costs: ${financialMetrics.totalGenerationCost.toFixed(2)}</p>
+          <p>Total costs: ${financialMetrics.totalCosts.toFixed(2)}</p>
           <p>Total customers: {financialMetrics.totalCustomers}</p>
         </div>
       </div>
