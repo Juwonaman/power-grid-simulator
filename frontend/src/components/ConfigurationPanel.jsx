@@ -1034,7 +1034,6 @@ function ConfigurationPanel({
   const handleSubmit = () => {
     const normalizedConfig = {
       maxDamageRange: Number(config.maxDamageRange),
-      gopherDamageIntensity: Number(config.gopherDamageIntensity),
       gopherDamageLikelihood: Number(config.gopherDamageLikelihood),
       maxPlantConnections: Number(config.maxPlantConnections),
       maxSubstationConnections: Number(config.maxSubstationConnections),
@@ -1096,15 +1095,6 @@ function ConfigurationPanel({
                 name="maxDamageRange"
                 type="number"
                 value={config.maxDamageRange}
-                onChange={handleChange}
-              />
-
-              <label htmlFor="gopherDamageIntensity">Gopher Damage Intensity: {config.gopherDamageIntensity}</label>
-              <input
-                id="gopherDamageIntensity"
-                name="gopherDamageIntensity"
-                type="number"
-                value={config.gopherDamageIntensity}
                 onChange={handleChange}
               />
 

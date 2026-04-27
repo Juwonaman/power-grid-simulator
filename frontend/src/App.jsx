@@ -37,7 +37,6 @@ const getPlantXY = (pp) => {
 const DEFAULT_CONFIG = {
   // Damage / Gopher Settings
   maxDamageRange: 25,
-  gopherDamageIntensity: 12,
   gopherDamageLikelihood: 0.25,
   gopherDamageProximity: 100,
   
@@ -732,6 +731,13 @@ function App() {
       ...gridData.transformers.map((item) => ({ ...item, entityType: "Transformer" })),
     ];
 
+    const severityDamage = {
+      LOW: 8,
+      MEDIUM: 12,
+      HIGH: 18,
+      CRUCIAL: 25,
+    };
+
     let newIssues = [];
     const degrade = (items, type) =>
       items.map((item) => {
@@ -744,7 +750,13 @@ function App() {
           return item;
         }
 
-        const drop = Math.min(100, impactedBy.length * Number(config.gopherDamageIntensity));
+        const drop = Math.min(
+          100,
+          impactedBy.reduce((sum, gopher) => {
+            const level = String(gopher.severityLevel || "MEDIUM").toUpperCase();
+            return sum + (severityDamage[level] ?? severityDamage.MEDIUM);
+          }, 0)
+        );
         const nextHealth = Math.max(0, item.health - drop);
         if (nextHealth <= 60 && item.health > 60) {
           newIssues.push({
@@ -804,7 +816,6 @@ function App() {
             gophers={gophers}
             setGophers={setGophers}
             moveGopher={moveGopher}
-            triggerDamageSimulation={triggerDamageSimulation}
             facilityHealth={[
               ...gridData.plants.map((p) => ({ ...p, type: "Plant" })),
               ...gridData.substations.map((s) => ({ ...s, type: "Substation" })),

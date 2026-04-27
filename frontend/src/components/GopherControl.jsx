@@ -5,7 +5,6 @@ function GopherControl({
   setGophers,
   moveGopher,
   deactivateGopher,
-  triggerDamageSimulation,
   facilityHealth,
   appendAudit,
 }) {
@@ -121,26 +120,6 @@ useEffect(() => {
   appendAudit("operator", `Randomly moved gopher ${selectedGopherId}`);
 };
 
-const runDamageSimulation = async () => {
-  if (!selectedGopherId) {
-    alert("Select a gopher first.");
-    return;
-  }
-
-  const date = new Date().toISOString().slice(0, 10);
-  const res = await fetch(`${API_URL}/gophers/${selectedGopherId}/destroy?date=${date}`, {
-    method: "POST",
-  });
-
-  if (!res.ok) {
-    alert("Failed to run damage simulation.");
-    return;
-  }
-
-  await fetchGophers();
-  appendAudit("operator", `Ran damage simulation for gopher ${selectedGopherId}`);
-};
-
   const getDamagedFacilities = (gopher) =>
   facilityHealth.filter((facility) => {
     const distance = Math.hypot(
@@ -173,7 +152,18 @@ const runDamageSimulation = async () => {
       <br />
 
       <button onClick={createGopher}>Create Gopher</button>
-<button onClick={runDamageSimulation}>Run Damage Simulation</button>
+      <label htmlFor="severityLevel">Severity</label>
+      <select
+        id="severityLevel"
+        name="severityLevel"
+        value={gopher.severityLevel}
+        onChange={handleChange}
+      >
+        <option value="LOW">LOW</option>
+        <option value="MEDIUM">MEDIUM</option>
+        <option value="HIGH">HIGH</option>
+        <option value="CRUCIAL">CRUCIAL</option>
+      </select>
       <h3>Move Existing Gopher</h3>
       <select
   value={selectedGopherId}
@@ -248,7 +238,7 @@ const runDamageSimulation = async () => {
       <div className="damage-outcomes-section">
         <h3>Damage Outcomes</h3>
         <div className="damage-config">
-          <p>Proximity threshold: <strong>{config.maxDamageRange}</strong> | Damage intensity: <strong>{config.gopherDamageIntensity}</strong></p>
+          <p>Proximity threshold: <strong>{config.maxDamageRange}</strong> | Damage driven by gopher severity level.</p>
         </div>
 
         <h4>Gopher Damage Snapshot</h4>
