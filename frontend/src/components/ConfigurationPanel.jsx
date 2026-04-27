@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const API_URL = "http://localhost:8080/api";
 
@@ -31,6 +31,89 @@ const DEFAULT_TRANSFORMER_BUILD = {
   recurringMaintenanceCost: 0.08,
 };
 
+/* Matches backend Grid default (100×100): valid indices 0..GRID_MAX_INDEX */
+const GRID_MAX_INDEX = 99;
+
+/* Mirror PowerGridConfig.java defaults */
+const MAX_PLANT_TO_SUBSTATION_DIST = 100;
+const MAX_SUBSTATION_TO_TRANSFORMER_DIST = 100;
+
+const cellKey = (x, y) => `${x},${y}`;
+
+const roundCoord = (v) => Math.round(Number(v) || 0);
+
+const collectOccupiedCells = (g) => {
+  const s = new Set();
+  (g.plants || []).forEach((p) => s.add(cellKey(roundCoord(p.x), roundCoord(p.y))));
+  (g.substations || []).forEach((p) =>
+    s.add(cellKey(roundCoord(p.x), roundCoord(p.y)))
+  );
+  (g.transformers || []).forEach((p) =>
+    s.add(cellKey(roundCoord(p.x), roundCoord(p.y)))
+  );
+  return s;
+};
+
+/**
+ * Suggest a cell near (anchor+1) — first try plant/sub +1, then BFS in-bounds, unoccupied, within euclidean dist of distRef.
+ */
+const firstFreeNearAnchor = (
+  anchorX,
+  anchorY,
+  distRefX,
+  distRefY,
+  maxDist,
+  occupied
+) => {
+  const ax = roundCoord(anchorX);
+  const ay = roundCoord(anchorY);
+  const startX = Math.min(GRID_MAX_INDEX, Math.max(0, ax + 1));
+  const startY = Math.min(GRID_MAX_INDEX, Math.max(0, ay + 1));
+  const inBounds = (x, y) =>
+    x >= 0 && y >= 0 && x <= GRID_MAX_INDEX && y <= GRID_MAX_INDEX;
+  const test = (x, y) => {
+    if (!inBounds(x, y) || occupied.has(cellKey(x, y))) {
+      return false;
+    }
+    if (Math.hypot(x - distRefX, y - distRefY) > maxDist) {
+      return false;
+    }
+    return true;
+  };
+  if (test(startX, startY)) {
+    return [startX, startY];
+  }
+  const seen = new Set([cellKey(startX, startY)]);
+  const q = [[startX, startY]];
+  for (let i = 0; i < q.length; i += 1) {
+    const [x, y] = q[i];
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const nx = x + dx;
+      const ny = y + dy;
+      const k = cellKey(nx, ny);
+      if (seen.has(k) || !inBounds(nx, ny)) {
+        continue;
+      }
+      seen.add(k);
+      if (test(nx, ny)) {
+        return [nx, ny];
+      }
+      q.push([nx, ny]);
+    }
+  }
+  return null;
+};
+
+const isGridOccupiedErrorMessage = (text) => {
+  const t = (text || "").toLowerCase();
+  return t.includes("already exists") && t.includes("location");
+};
+
 function ConfigurationPanel({
   config,
   setConfig,
@@ -44,10 +127,16 @@ function ConfigurationPanel({
   const [companyShortName, setCompanyShortName] = useState("");
   const [selectedCompanyId, setSelectedCompanyId] = useState("");
   const [plantName, setPlantName] = useState("");
+  const [plantX, setPlantX] = useState("15");
+  const [plantY, setPlantY] = useState("15");
   const [selectedPlantId, setSelectedPlantId] = useState("");
   const [substationName, setSubstationName] = useState("");
+  const [substationX, setSubstationX] = useState("12");
+  const [substationY, setSubstationY] = useState("12");
   const [selectedSubstationId, setSelectedSubstationId] = useState("");
   const [transformerName, setTransformerName] = useState("");
+  const [transformerX, setTransformerX] = useState("10");
+  const [transformerY, setTransformerY] = useState("10");
   const [selectedTransformerId, setSelectedTransformerId] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerType, setCustomerType] = useState("residential");
@@ -56,6 +145,9 @@ function ConfigurationPanel({
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [hireTargetCompanyId, setHireTargetCompanyId] = useState("");
 
+  const lastPlantIdForSubstationSuggest = useRef(null);
+  const lastSubstationIdForTransformerSuggest = useRef(null);
+
   const handleChange = (event) => {
     const { name, value } = event.target;
     setConfig((prevConfig) => ({ ...prevConfig, [name]: value }));
@@ -63,6 +155,20 @@ function ConfigurationPanel({
 
   const nextNumericId = (items) =>
     items.reduce((maxValue, item) => Math.max(maxValue, Number(item.id) || 0), 0) + 1;
+
+  const parseGridCoordinate = (value, label) => {
+    const n = Math.round(Number(String(value).trim()));
+    if (!Number.isFinite(n) || Number.isNaN(n)) {
+      return { ok: false, error: `${label} must be a valid number.` };
+    }
+    if (n < 0 || n > GRID_MAX_INDEX) {
+      return {
+        ok: false,
+        error: `${label} must be 0–${GRID_MAX_INDEX} (same 100×100 grid as the server; gophers and damage range use this space).`,
+      };
+    }
+    return { ok: true, value: n };
+  };
 
   const companies = gridData.companies || [];
   const plants = gridData.plants || [];
@@ -151,6 +257,68 @@ function ConfigurationPanel({
     }
   }, [companies, selectedCompanyId, hireTargetCompanyId]);
 
+  useEffect(() => {
+    if (!selectedPlantId) {
+      return;
+    }
+    if (lastPlantIdForSubstationSuggest.current === selectedPlantId) {
+      return;
+    }
+    const plant = plants.find((p) => String(p.id) === selectedPlantId);
+    if (!plant) {
+      return;
+    }
+    lastPlantIdForSubstationSuggest.current = selectedPlantId;
+    const occ = collectOccupiedCells(gridData);
+    const px = roundCoord(plant.x);
+    const py = roundCoord(plant.y);
+    const near = firstFreeNearAnchor(
+      px,
+      py,
+      px,
+      py,
+      MAX_PLANT_TO_SUBSTATION_DIST,
+      occ
+    );
+    const [sx, sy] = near || [
+      Math.min(GRID_MAX_INDEX, Math.max(0, px + 1)),
+      Math.min(GRID_MAX_INDEX, Math.max(0, py + 1)),
+    ];
+    setSubstationX(String(sx));
+    setSubstationY(String(sy));
+  }, [selectedPlantId, plants, gridData]);
+
+  useEffect(() => {
+    if (!selectedSubstationId) {
+      return;
+    }
+    if (lastSubstationIdForTransformerSuggest.current === selectedSubstationId) {
+      return;
+    }
+    const sub = substations.find((s) => String(s.id) === selectedSubstationId);
+    if (!sub) {
+      return;
+    }
+    lastSubstationIdForTransformerSuggest.current = selectedSubstationId;
+    const occ = collectOccupiedCells(gridData);
+    const sx0 = roundCoord(sub.x);
+    const sy0 = roundCoord(sub.y);
+    const nearT = firstFreeNearAnchor(
+      sx0,
+      sy0,
+      sx0,
+      sy0,
+      MAX_SUBSTATION_TO_TRANSFORMER_DIST,
+      occ
+    );
+    const [tx, ty] = nearT || [
+      Math.min(GRID_MAX_INDEX, Math.max(0, sx0 + 1)),
+      Math.min(GRID_MAX_INDEX, Math.max(0, sy0 + 1)),
+    ];
+    setTransformerX(String(tx));
+    setTransformerY(String(ty));
+  }, [selectedSubstationId, substations, gridData]);
+
   const createCompany = async () => {
     if (!companyLongName.trim() || !companyShortName.trim()) {
       alert("Enter both longName and shortName.");
@@ -227,12 +395,20 @@ function ConfigurationPanel({
       return;
     }
 
-    const xCoordinate = Math.floor(Math.random() * 45) + 5;
-    const yCoordinate = Math.floor(Math.random() * 45) + 5;
+    const xR = parseGridCoordinate(plantX, "Plant X");
+    const yR = parseGridCoordinate(plantY, "Plant Y");
+    if (!xR.ok) {
+      alert(xR.error);
+      return;
+    }
+    if (!yR.ok) {
+      alert(yR.error);
+      return;
+    }
     const payload = {
       initialBuildingCost: DEFAULT_PLANT_BUILD.initialBuildingCost,
-      xCoordinate,
-      yCoordinate,
+      xCoordinate: xR.value,
+      yCoordinate: yR.value,
       powerProductionCost: DEFAULT_PLANT_BUILD.powerProductionCost,
     };
 
@@ -324,43 +500,93 @@ function ConfigurationPanel({
       return;
     }
 
-    const xCoordinate = Math.round(plant.x ?? 0) + (Math.floor(Math.random() * 6) + 1);
-    const yCoordinate = Math.round(plant.y ?? 0) + (Math.floor(Math.random() * 6) + 1);
-    const payload = {
-      initialBuildingCost: DEFAULT_SUBSTATION_BUILD.initialBuildingCost,
-      xCoordinate,
-      yCoordinate,
-      recurringMaintenanceCost: DEFAULT_SUBSTATION_BUILD.recurringMaintenanceCost,
-    };
+    const xR = parseGridCoordinate(substationX, "Substation X");
+    const yR = parseGridCoordinate(substationY, "Substation Y");
+    if (!xR.ok) {
+      alert(xR.error);
+      return;
+    }
+    if (!yR.ok) {
+      alert(yR.error);
+      return;
+    }
+    const plantAnchorX = roundCoord(plant.x);
+    const plantAnchorY = roundCoord(plant.y);
+    const triedCells = new Set();
+    let x = xR.value;
+    let y = yR.value;
+    const MAX_GRID_RETRIES = 80;
+    let created = null;
 
     try {
-      const response = await fetch(
-        `${API_URL}/power-companies/${encodeURIComponent(
-          company.shortName
-        )}/power-plants/${encodeURIComponent(
-          plant.backendPlantId
-        )}/substations`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        }
-      );
+      for (let attempt = 0; attempt < MAX_GRID_RETRIES; attempt += 1) {
+        const payload = {
+          initialBuildingCost: DEFAULT_SUBSTATION_BUILD.initialBuildingCost,
+          xCoordinate: x,
+          yCoordinate: y,
+          recurringMaintenanceCost: DEFAULT_SUBSTATION_BUILD.recurringMaintenanceCost,
+        };
 
-      if (!response.ok) {
+        const response = await fetch(
+          `${API_URL}/power-companies/${encodeURIComponent(
+            company.shortName
+          )}/power-plants/${encodeURIComponent(
+            plant.backendPlantId
+          )}/substations`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          }
+        );
+
+        if (response.ok) {
+          const bodyText = await response.text();
+          if (bodyText) {
+            try {
+              created = JSON.parse(bodyText);
+            } catch {
+              /* invalid JSON; still sync from GET */
+            }
+          }
+          break;
+        }
+
         const text = await response.text();
-        throw new Error(text || `Request failed: ${response.status}`);
+        if (!isGridOccupiedErrorMessage(text) || attempt === MAX_GRID_RETRIES - 1) {
+          throw new Error(text || `Request failed: ${response.status}`);
+        }
+        triedCells.add(cellKey(x, y));
+        const synced = await syncGridDataFromBackend();
+        const occ = collectOccupiedCells({
+          plants: synced.plants,
+          substations: synced.substations,
+          transformers: synced.transformers,
+        });
+        triedCells.forEach((k) => occ.add(k));
+        const nxt = firstFreeNearAnchor(
+          plantAnchorX,
+          plantAnchorY,
+          plantAnchorX,
+          plantAnchorY,
+          MAX_PLANT_TO_SUBSTATION_DIST,
+          occ
+        );
+        if (!nxt) {
+          throw new Error(
+            text || "No free grid cell found near the plant (within server distance limit)."
+          );
+        }
+        x = nxt[0];
+        y = nxt[1];
+        setSubstationX(String(x));
+        setSubstationY(String(y));
+        appendAudit(
+          "admin",
+          `Substation build: cell was occupied; trying (${x}, ${y}) instead.`
+        );
       }
 
-      const responseText = await response.text();
-      let created = null;
-      if (responseText) {
-        try {
-          created = JSON.parse(responseText);
-        } catch {
-          /* invalid JSON; still sync from GET */
-        }
-      }
       const backendSubId = created?.id ?? null;
 
       const { substations: synced } = await syncGridDataFromBackend();
@@ -440,48 +666,97 @@ function ConfigurationPanel({
       return;
     }
 
-    const xCoordinate =
-      Math.round(substation.x ?? 0) + (Math.floor(Math.random() * 4) + 1);
-    const yCoordinate =
-      Math.round(substation.y ?? 0) + (Math.floor(Math.random() * 4) + 1);
-    const payload = {
-      initialBuildingCost: DEFAULT_TRANSFORMER_BUILD.initialBuildingCost,
-      xCoordinate,
-      yCoordinate,
-      recurringMaintenanceCost: DEFAULT_TRANSFORMER_BUILD.recurringMaintenanceCost,
-    };
+    const xR = parseGridCoordinate(transformerX, "Transformer X");
+    const yR = parseGridCoordinate(transformerY, "Transformer Y");
+    if (!xR.ok) {
+      alert(xR.error);
+      return;
+    }
+    if (!yR.ok) {
+      alert(yR.error);
+      return;
+    }
+    const subAnchorX = roundCoord(substation.x);
+    const subAnchorY = roundCoord(substation.y);
+    const triedTf = new Set();
+    let tx = xR.value;
+    let ty = yR.value;
+    const MAX_TF_GRID_RETRIES = 80;
+    let createdTf = null;
 
     try {
-      const response = await fetch(
-        `${API_URL}/power-companies/${encodeURIComponent(
-          company.shortName
-        )}/power-plants/${encodeURIComponent(
-          plant.backendPlantId
-        )}/substations/${encodeURIComponent(
-          substation.backendSubstationId
-        )}/transformers`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        }
-      );
+      for (let attempt = 0; attempt < MAX_TF_GRID_RETRIES; attempt += 1) {
+        const payload = {
+          initialBuildingCost: DEFAULT_TRANSFORMER_BUILD.initialBuildingCost,
+          xCoordinate: tx,
+          yCoordinate: ty,
+          recurringMaintenanceCost:
+            DEFAULT_TRANSFORMER_BUILD.recurringMaintenanceCost,
+        };
 
-      if (!response.ok) {
+        const response = await fetch(
+          `${API_URL}/power-companies/${encodeURIComponent(
+            company.shortName
+          )}/power-plants/${encodeURIComponent(
+            plant.backendPlantId
+          )}/substations/${encodeURIComponent(
+            substation.backendSubstationId
+          )}/transformers`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          }
+        );
+
+        if (response.ok) {
+          const responseText = await response.text();
+          if (responseText) {
+            try {
+              createdTf = JSON.parse(responseText);
+            } catch {
+              /* invalid JSON; still sync from GET */
+            }
+          }
+          break;
+        }
+
         const text = await response.text();
-        throw new Error(text || `Request failed: ${response.status}`);
+        if (!isGridOccupiedErrorMessage(text) || attempt === MAX_TF_GRID_RETRIES - 1) {
+          throw new Error(text || `Request failed: ${response.status}`);
+        }
+        triedTf.add(cellKey(tx, ty));
+        const syncedPack = await syncGridDataFromBackend();
+        const occT = collectOccupiedCells({
+          plants: syncedPack.plants,
+          substations: syncedPack.substations,
+          transformers: syncedPack.transformers,
+        });
+        triedTf.forEach((k) => occT.add(k));
+        const nxtT = firstFreeNearAnchor(
+          subAnchorX,
+          subAnchorY,
+          subAnchorX,
+          subAnchorY,
+          MAX_SUBSTATION_TO_TRANSFORMER_DIST,
+          occT
+        );
+        if (!nxtT) {
+          throw new Error(
+            text || "No free grid cell found near the substation (within server distance limit)."
+          );
+        }
+        tx = nxtT[0];
+        ty = nxtT[1];
+        setTransformerX(String(tx));
+        setTransformerY(String(ty));
+        appendAudit(
+          "admin",
+          `Transformer build: cell was occupied; trying (${tx}, ${ty}) instead.`
+        );
       }
 
-      const responseText = await response.text();
-      let created = null;
-      if (responseText) {
-        try {
-          created = JSON.parse(responseText);
-        } catch {
-          /* invalid JSON; still sync from GET */
-        }
-      }
-      const backendTfId = created?.id ?? null;
+      const backendTfId = createdTf?.id ?? null;
 
       const { transformers: synced } = await syncGridDataFromBackend();
       const withName = backendTfId
@@ -967,6 +1242,24 @@ function ConfigurationPanel({
                 onChange={(event) => setPlantName(event.target.value)}
                 placeholder="Plant Alpha"
               />
+              <label htmlFor="plantX">Plant X (0–{GRID_MAX_INDEX}, same as gophers / damage sim)</label>
+              <input
+                id="plantX"
+                type="number"
+                min={0}
+                max={GRID_MAX_INDEX}
+                value={plantX}
+                onChange={(event) => setPlantX(event.target.value)}
+              />
+              <label htmlFor="plantY">Plant Y (0–{GRID_MAX_INDEX})</label>
+              <input
+                id="plantY"
+                type="number"
+                min={0}
+                max={GRID_MAX_INDEX}
+                value={plantY}
+                onChange={(event) => setPlantY(event.target.value)}
+              />
               <button type="button" onClick={createPlant}>
                 Create Plant
               </button>
@@ -998,6 +1291,24 @@ function ConfigurationPanel({
                 onChange={(event) => setSubstationName(event.target.value)}
                 placeholder="Substation A"
               />
+              <label htmlFor="substationX">Substation X (0–{GRID_MAX_INDEX})</label>
+              <input
+                id="substationX"
+                type="number"
+                min={0}
+                max={GRID_MAX_INDEX}
+                value={substationX}
+                onChange={(event) => setSubstationX(event.target.value)}
+              />
+              <label htmlFor="substationY">Substation Y (0–{GRID_MAX_INDEX})</label>
+              <input
+                id="substationY"
+                type="number"
+                min={0}
+                max={GRID_MAX_INDEX}
+                value={substationY}
+                onChange={(event) => setSubstationY(event.target.value)}
+              />
               <button type="button" onClick={createSubstation}>
                 Create Substation
               </button>
@@ -1028,6 +1339,24 @@ function ConfigurationPanel({
                 value={transformerName}
                 onChange={(event) => setTransformerName(event.target.value)}
                 placeholder="Transformer 1"
+              />
+              <label htmlFor="transformerX">Transformer X (0–{GRID_MAX_INDEX})</label>
+              <input
+                id="transformerX"
+                type="number"
+                min={0}
+                max={GRID_MAX_INDEX}
+                value={transformerX}
+                onChange={(event) => setTransformerX(event.target.value)}
+              />
+              <label htmlFor="transformerY">Transformer Y (0–{GRID_MAX_INDEX})</label>
+              <input
+                id="transformerY"
+                type="number"
+                min={0}
+                max={GRID_MAX_INDEX}
+                value={transformerY}
+                onChange={(event) => setTransformerY(event.target.value)}
               />
               <button type="button" onClick={createTransformer}>
                 Create Transformer
