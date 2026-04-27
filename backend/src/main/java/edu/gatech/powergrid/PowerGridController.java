@@ -24,6 +24,7 @@ public class PowerGridController {
 
     @PostMapping("/simulation/start")
     public String startSimulation(@RequestBody StartSimulationRequest request) {
+        applyPowerGridConfig(request);
         app.resetSimulationState(request.width(), request.height());
         auditLog.record("START", "Simulation", null, "Started simulation with grid size " + request.width() + "x" + request.height(), null);
         return "Simulation started";
@@ -31,6 +32,7 @@ public class PowerGridController {
 
     @PostMapping("/simulation/restart")
     public String restartSimulation(@RequestBody StartSimulationRequest request) {
+        applyPowerGridConfig(request);
         app.resetSimulationState(request.width(), request.height());
         auditLog.record("RESTART", "Simulation", null, "Restarted simulation with grid size " + request.width() + "x" + request.height(), null);
         return "Simulation restarted";
@@ -374,6 +376,36 @@ public class PowerGridController {
     // Helper Methods
     // -------------------------
 
+    private void applyPowerGridConfig(StartSimulationRequest request) {
+        PowerGridConfig.setGopherDamageProximity(request.gopherDamageProximity());
+
+        PowerGridConfig.setLowMinRepairHours(request.lowMinRepairHours());
+        PowerGridConfig.setLowMaxRepairHours(request.lowMaxRepairHours());
+        PowerGridConfig.setMediumMinRepairHours(request.mediumMinRepairHours());
+        PowerGridConfig.setMediumMaxRepairHours(request.mediumMaxRepairHours());
+        PowerGridConfig.setHighMinRepairHours(request.highMinRepairHours());
+        PowerGridConfig.setHighMaxRepairHours(request.highMaxRepairHours());
+        PowerGridConfig.setCrucialMinRepairHours(request.crucialMinRepairHours());
+        PowerGridConfig.setCrucialMaxRepairHours(request.crucialMaxRepairHours());
+
+        PowerGridConfig.setLowMinMaterialCost(request.lowMinMaterialCost());
+        PowerGridConfig.setLowMaxMaterialCost(request.lowMaxMaterialCost());
+        PowerGridConfig.setMediumMinMaterialCost(request.mediumMinMaterialCost());
+        PowerGridConfig.setMediumMaxMaterialCost(request.mediumMaxMaterialCost());
+        PowerGridConfig.setHighMinMaterialCost(request.highMinMaterialCost());
+        PowerGridConfig.setHighMaxMaterialCost(request.highMaxMaterialCost());
+        PowerGridConfig.setCrucialMinMaterialCost(request.crucialMinMaterialCost());
+        PowerGridConfig.setCrucialMaxMaterialCost(request.crucialMaxMaterialCost());
+
+        PowerGridConfig.setMaxPoplToSubDistance(request.maxPoplToSubDistance());
+        PowerGridConfig.setMaxSubToTranDistance(request.maxSubToTranDistance());
+        PowerGridConfig.setMaxTranToCustDistance(request.maxTranToCustDistance());
+
+        PowerGridConfig.setMaxPowerplantConnections(request.maxPowerplantConnections());
+        PowerGridConfig.setMaxSubstationConnections(request.maxSubstationConnections());
+        PowerGridConfig.setMaxTransformerConnections(request.maxTransformerConnections());
+    }
+
     private PowerCompany getRequiredPowerCompany(String shortName) {
         PowerCompany company = app.getPowerCompanies(shortName);
 
@@ -486,7 +518,30 @@ public class PowerGridController {
 
     public record StartSimulationRequest(
             int width,
-            int height
+            int height,
+            int gopherDamageProximity,
+            int lowMinRepairHours,
+            int lowMaxRepairHours,
+            int mediumMinRepairHours,
+            int mediumMaxRepairHours,
+            int highMinRepairHours,
+            int highMaxRepairHours,
+            int crucialMinRepairHours,
+            int crucialMaxRepairHours,
+            int lowMinMaterialCost,
+            int lowMaxMaterialCost,
+            int mediumMinMaterialCost,
+            int mediumMaxMaterialCost,
+            int highMinMaterialCost,
+            int highMaxMaterialCost,
+            int crucialMinMaterialCost,
+            int crucialMaxMaterialCost,
+            int maxPoplToSubDistance,
+            int maxSubToTranDistance,
+            int maxTranToCustDistance,
+            int maxPowerplantConnections,
+            int maxSubstationConnections,
+            int maxTransformerConnections
     ) {}
 
     public record CreatePowerCompanyRequest(
