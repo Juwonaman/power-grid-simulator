@@ -41,6 +41,9 @@ function Dashboard({
   );
   const [companyTotalCosts, setCompanyTotalCosts] = useState(0);
   const [openMaintenanceIssueCount, setOpenMaintenanceIssueCount] = useState(0);
+  const [billingCycleCount, setBillingCycleCount] = useState(0);
+  const [lastGeneratedBills, setLastGeneratedBills] = useState(0);
+  const [paidCustomerIds, setPaidCustomerIds] = useState(() => new Set());
 
   const companyPlants = useMemo(
     () =>
@@ -338,9 +341,22 @@ function Dashboard({
   };
 
   const handleRunBillingCycle = () => {
+    const nextCycle = billingCycleCount + 1;
+    setBillingCycleCount(nextCycle);
+    setLastGeneratedBills(billingCompanyCustomers.length);
+    setPaidCustomerIds((previous) => {
+      const next = new Set(previous);
+      billingCompanyCustomers.forEach((customer) => next.add(customer.id));
+      return next;
+    });
     appendAudit("admin", `Ran billing cycle for ${selectedCompany?.longName}`);
-    alert(`Billing cycle executed for ${selectedCompany?.longName}`);
+    alert(`Billing Cycle #${nextCycle} completed`);
   };
+
+  const hasCompletedBillingCycle = billingCycleCount > 0;
+  const displayedRevenue = hasCompletedBillingCycle ? financialMetrics.totalRevenue : 0;
+  const displayedCosts = hasCompletedBillingCycle ? financialMetrics.totalCosts : 0;
+  const displayedCustomers = hasCompletedBillingCycle ? financialMetrics.totalCustomers : 0;
 
   return (
     <div>
@@ -381,9 +397,14 @@ function Dashboard({
               </option>
             ))}
           </select>
-          <p>Latest revenue: ${financialMetrics.totalRevenue.toFixed(2)}</p>
-          <p>Total costs: ${financialMetrics.totalCosts.toFixed(2)}</p>
-          <p>Total customers: {financialMetrics.totalCustomers}</p>
+          <p>Latest revenue: ${displayedRevenue.toFixed(2)}</p>
+          <p>Total costs: ${displayedCosts.toFixed(2)}</p>
+          <p>Total customers: {displayedCustomers}</p>
+          {hasCompletedBillingCycle && (
+            <p>
+              Bills Generated: {lastGeneratedBills}
+            </p>
+          )}
         </div>
       </div>
 
@@ -586,7 +607,9 @@ function Dashboard({
                   <td>{customer.name}</td>
                   <td>{customer.usage} kWh</td>
                   <td>${customer.billDue.toFixed(2)}</td>
-                  <td>{customer.paid ? "Yes" : "No"}</td>
+                  <td>
+                    {customer.paid || paidCustomerIds.has(customer.id) ? "Yes" : "No"}
+                  </td>
                 </tr>
               ))
             )}
