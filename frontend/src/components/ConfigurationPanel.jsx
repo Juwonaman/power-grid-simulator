@@ -1,5 +1,21 @@
 import React, { useEffect, useMemo, useState } from "react";
 
+const API_URL = "http://localhost:8080/api";
+
+const parseMoneyValue = (value) => {
+  if (value == null) return 0;
+  if (typeof value === "number") return value;
+  if (typeof value === "string") {
+    const n = parseFloat(value);
+    return Number.isNaN(n) ? 0 : n;
+  }
+  if (typeof value === "object") {
+    if (value.number != null) return Number(value.number);
+    if (value.numberStripped != null) return Number(value.numberStripped);
+  }
+  return 0;
+};
+
 function ConfigurationPanel({
   config,
   setConfig,
@@ -102,7 +118,7 @@ function ConfigurationPanel({
     }
   }, [employees, selectedEmployeeId]);
 
-  const createCompany = () => {
+  const createCompany = async () => {
     if (!companyLongName.trim() || !companyShortName.trim()) {
       alert("Enter both longName and shortName.");
       return;
@@ -116,25 +132,52 @@ function ConfigurationPanel({
       return;
     }
 
-    const id = nextNumericId(companies);
-    const newCompany = {
-      id,
+    const payload = {
       longName: companyLongName.trim(),
       shortName: companyShortName.trim(),
-      residentialRate: Number(config.residentialRate),
       commercialRate: Number(config.commercialRate),
-      revenue: 0,
-      totalCosts: 0,
+      residentialRate: Number(config.residentialRate),
     };
 
-    setGridData((previous) => ({
-      ...previous,
-      companies: [...companies, newCompany],
-    }));
-    setSelectedCompanyId(String(id));
-    appendAudit("admin", `Created company ${newCompany.shortName}`);
-    setCompanyLongName("");
-    setCompanyShortName("");
+    try {
+      const response = await fetch(`${API_URL}/power-companies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || `Request failed: ${response.status}`);
+      }
+
+      const backend = await response.json();
+      const id = nextNumericId(companies);
+      const newCompany = {
+        id,
+        longName: backend.longName,
+        shortName: backend.shortName,
+        residentialRate:
+          parseMoneyValue(backend.residentialRate) || Number(config.residentialRate),
+        commercialRate:
+          parseMoneyValue(backend.commercialRate) || Number(config.commercialRate),
+        revenue: parseMoneyValue(backend.revenue),
+        totalCosts: parseMoneyValue(backend.totalCosts),
+      };
+
+      setGridData((previous) => ({
+        ...previous,
+        companies: [...(previous.companies || []), newCompany],
+      }));
+      setSelectedCompanyId(String(id));
+      appendAudit("admin", `Created company ${newCompany.shortName} (backend)`);
+      setCompanyLongName("");
+      setCompanyShortName("");
+    } catch (error) {
+      alert(
+        `Could not create company in backend. Is the server running on port 8080?\n\n${error.message}`
+      );
+    }
   };
 
   const createPlant = () => {
