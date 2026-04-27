@@ -1,5 +1,6 @@
 package edu.gatech.powergrid;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -22,6 +23,7 @@ public class Substation extends Facility {
     }
 
     @Override
+    @JsonIgnore
     public PowerCompany getPowerCompany() {
         return this.powerPlant.getPowerCompany();
     }
@@ -85,6 +87,7 @@ public class Substation extends Facility {
         return transformers.get(id);
     }
 
+    @JsonIgnore
     public PowerPlant getPowerPlant() {
         return powerPlant;
     }

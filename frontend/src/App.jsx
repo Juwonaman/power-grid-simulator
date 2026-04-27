@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Sidebar from "./components/Sidebar";
 import Dashboard from "./components/Dashboard";
 import ConfigurationPanel from "./components/ConfigurationPanel";
@@ -8,6 +8,31 @@ import MaintenanceIssues from "./components/MaintenanceIssues";
 import "./App.css";
 
 const API_URL = "http://localhost:8080/api";
+
+const parseMoneyValue = (value) => {
+  if (value == null) return 0;
+  if (typeof value === "number") return value;
+  if (typeof value === "string") {
+    const n = parseFloat(value);
+    return Number.isNaN(n) ? 0 : n;
+  }
+  if (typeof value === "object") {
+    if (value.number != null) return Number(value.number);
+    if (value.numberStripped != null) return Number(value.numberStripped);
+  }
+  return 0;
+};
+
+const getPlantXY = (pp) => {
+  const x =
+    typeof pp.xCoordinate === "number" ? pp.xCoordinate : Number(pp.x);
+  const y =
+    typeof pp.yCoordinate === "number" ? pp.yCoordinate : Number(pp.y);
+  return {
+    x: Number.isFinite(x) ? x : 0,
+    y: Number.isFinite(y) ? y : 0,
+  };
+};
 
 const DEFAULT_CONFIG = {
   // Damage / Gopher Settings
@@ -206,6 +231,10 @@ function App() {
 
     return DEFAULT_GRID;
   });
+  const gridDataRef = useRef(gridData);
+  useEffect(() => {
+    gridDataRef.current = gridData;
+  }, [gridData]);
   const [gophers, setGophers] = useState(() => {
     const persisted = localStorage.getItem("grid-gophers");
     if (persisted) {
@@ -277,18 +306,6 @@ function App() {
     }
   };
 
-  const syncCompanyCountWithBackend = async () => {
-    const companies = await fetchCompaniesFromBackend();
-
-    // Keep at least one company available on first load.
-    if (companies.length === 0) {
-      await createCompanyInBackend(1);
-      return 1;
-    }
-
-    return companies.length;
-  };
-
   const addCompanyToBackend = async () => {
     const existingCompanies = await fetchCompaniesFromBackend();
     const existingShortNames = new Set(existingCompanies.map((entry) => entry.shortName));
@@ -312,6 +329,104 @@ function App() {
     return companyCount;
   };
 
+  const buildGridCompaniesAndPlantsFromBackend = async (prev) => {
+    const res = await fetch(`${API_URL}/power-companies`);
+    if (!res.ok) {
+      throw new Error(`Failed to fetch companies: ${res.status}`);
+    }
+    let list = await res.json();
+    if (!Array.isArray(list)) {
+      list = [];
+    }
+    if (list.length === 0) {
+      await createCompanyInBackend(1);
+      const res2 = await fetch(`${API_URL}/power-companies`);
+      if (!res2.ok) {
+        throw new Error(`Failed to fetch companies: ${res2.status}`);
+      }
+      list = await res2.json();
+    }
+
+    const sorted = [...list].sort((a, b) =>
+      a.shortName.localeCompare(b.shortName)
+    );
+    const companies = sorted.map((bc, idx) => ({
+      id: idx + 1,
+      longName: bc.longName,
+      shortName: bc.shortName,
+      residentialRate: parseMoneyValue(bc.residentialRate) || 0.12,
+      commercialRate: parseMoneyValue(bc.commercialRate) || 0.2,
+      revenue: parseMoneyValue(bc.revenue),
+      totalCosts: parseMoneyValue(bc.totalCosts),
+    }));
+    const knownPlants = prev?.plants || [];
+    const byBackendId = new Map(
+      knownPlants
+        .filter((p) => p.backendPlantId)
+        .map((p) => [p.backendPlantId, p])
+    );
+    let nextId =
+      knownPlants.reduce(
+        (maxValue, p) => Math.max(maxValue, Number(p.id) || 0),
+        0
+      ) + 1;
+    const plants = [];
+    for (const c of companies) {
+      const pr = await fetch(
+        `${API_URL}/power-companies/${encodeURIComponent(
+          c.shortName
+        )}/power-plants`
+      );
+      if (!pr.ok) {
+        continue;
+      }
+      const pList = await pr.json();
+      if (!Array.isArray(pList)) {
+        continue;
+      }
+      for (const pp of pList) {
+        const { x, y } = getPlantXY(pp);
+        const ex = byBackendId.get(pp.id);
+        plants.push({
+          id: ex?.id ?? nextId,
+          companyId: c.id,
+          name:
+            ex?.name ||
+            `Plant ${String(pp.id || "")
+              .replace(/-/g, "")
+              .slice(0, 8)}`,
+          x,
+          y,
+          health: ex?.health ?? 100,
+          backendPlantId: pp.id,
+        });
+        if (!ex) {
+          nextId += 1;
+        }
+      }
+    }
+    return { companies, plants };
+  };
+
+  const syncGridDataFromBackend = async () => {
+    const prev = gridDataRef.current;
+    try {
+      const { companies, plants } = await buildGridCompaniesAndPlantsFromBackend(
+        prev
+      );
+      setGridData((p) => ({ ...p, companies, plants }));
+      setConfig((c) => ({
+        ...c,
+        numberOfCompanies: companies.length,
+      }));
+      appendAudit("admin", "Synced companies and power plants from backend");
+      return { companies, plants };
+    } catch (error) {
+      appendAudit("admin", `Backend sync failed: ${error.message}`);
+      throw error;
+    }
+  };
+
   useEffect(() => {
     localStorage.setItem("grid-config", JSON.stringify(config));
   }, [config]);
@@ -321,19 +436,13 @@ function App() {
   }, [gridData]);
 
   useEffect(() => {
-    const initializeCompanyCount = async () => {
+    (async () => {
       try {
-        const backendCount = await syncCompanyCountWithBackend();
-        setConfig((previous) => ({
-          ...previous,
-          numberOfCompanies: backendCount,
-        }));
+        await syncGridDataFromBackend();
       } catch (error) {
-        appendAudit("admin", `Unable to sync companies from backend: ${error.message}`);
+        appendAudit("admin", `Initial backend sync failed: ${error.message}`);
       }
-    };
-
-    initializeCompanyCount();
+    })();
   }, []);
 
   useEffect(() => {
@@ -409,6 +518,7 @@ function App() {
             appendAudit={appendAudit}
             gridData={gridData}
             setGridData={setGridData}
+            syncGridDataFromBackend={syncGridDataFromBackend}
           />
         );
         case "maintenance":

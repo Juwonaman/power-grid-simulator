@@ -1,5 +1,6 @@
 package edu.gatech.powergrid;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.javamoney.moneta.Money;
 
 import java.util.HashMap;
@@ -19,6 +20,7 @@ public class Transformer extends Facility {
     }
 
     @Override
+    @JsonIgnore
     public PowerCompany getPowerCompany() {
         return this.getSubstation().getPowerCompany();
     }
@@ -78,6 +80,7 @@ public class Transformer extends Facility {
         return customers.get(id);
     }
 
+    @JsonIgnore
     public Substation getSubstation() {
         return substation;
     }

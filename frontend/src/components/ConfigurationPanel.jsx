@@ -16,6 +16,11 @@ const parseMoneyValue = (value) => {
   return 0;
 };
 
+const DEFAULT_PLANT_BUILD = {
+  initialBuildingCost: 1_000_000,
+  powerProductionCost: 0.12,
+};
+
 function ConfigurationPanel({
   config,
   setConfig,
@@ -23,6 +28,7 @@ function ConfigurationPanel({
   appendAudit,
   gridData,
   setGridData,
+  syncGridDataFromBackend,
 }) {
   const [companyLongName, setCompanyLongName] = useState("");
   const [companyShortName, setCompanyShortName] = useState("");
@@ -132,6 +138,10 @@ function ConfigurationPanel({
       return;
     }
 
+    if (!syncGridDataFromBackend) {
+      return;
+    }
+
     const payload = {
       longName: companyLongName.trim(),
       shortName: companyShortName.trim(),
@@ -151,26 +161,15 @@ function ConfigurationPanel({
         throw new Error(text || `Request failed: ${response.status}`);
       }
 
-      const backend = await response.json();
-      const id = nextNumericId(companies);
-      const newCompany = {
-        id,
-        longName: backend.longName,
-        shortName: backend.shortName,
-        residentialRate:
-          parseMoneyValue(backend.residentialRate) || Number(config.residentialRate),
-        commercialRate:
-          parseMoneyValue(backend.commercialRate) || Number(config.commercialRate),
-        revenue: parseMoneyValue(backend.revenue),
-        totalCosts: parseMoneyValue(backend.totalCosts),
-      };
-
-      setGridData((previous) => ({
-        ...previous,
-        companies: [...(previous.companies || []), newCompany],
-      }));
-      setSelectedCompanyId(String(id));
-      appendAudit("admin", `Created company ${newCompany.shortName} (backend)`);
+      const createdShort = companyShortName.trim();
+      const { companies: synced } = await syncGridDataFromBackend();
+      const newRow = synced.find(
+        (c) => c.shortName.toLowerCase() === createdShort.toLowerCase()
+      );
+      if (newRow) {
+        setSelectedCompanyId(String(newRow.id));
+      }
+      appendAudit("admin", `Created company ${createdShort} (backend)`);
       setCompanyLongName("");
       setCompanyShortName("");
     } catch (error) {
@@ -180,7 +179,7 @@ function ConfigurationPanel({
     }
   };
 
-  const createPlant = () => {
+  const createPlant = async () => {
     if (!selectedCompanyId) {
       alert("Select a company first.");
       return;
@@ -189,24 +188,87 @@ function ConfigurationPanel({
       alert("Enter a plant name.");
       return;
     }
+    if (!syncGridDataFromBackend) {
+      return;
+    }
 
-    const id = nextNumericId(plants);
-    const newPlant = {
-      id,
-      companyId: Number(selectedCompanyId),
-      name: plantName.trim(),
-      x: Math.round(Math.random() * 100),
-      y: Math.round(Math.random() * 100),
-      health: 100,
+    const company = companies.find(
+      (c) => String(c.id) === selectedCompanyId
+    );
+    if (!company?.shortName) {
+      alert("No company found for the current selection. Sync from backend first.");
+      return;
+    }
+
+    const xCoordinate = Math.floor(Math.random() * 45) + 5;
+    const yCoordinate = Math.floor(Math.random() * 45) + 5;
+    const payload = {
+      initialBuildingCost: DEFAULT_PLANT_BUILD.initialBuildingCost,
+      xCoordinate,
+      yCoordinate,
+      powerProductionCost: DEFAULT_PLANT_BUILD.powerProductionCost,
     };
 
-    setGridData((previous) => ({
-      ...previous,
-      plants: [...previous.plants, newPlant],
-    }));
-    setSelectedPlantId(String(id));
-    appendAudit("admin", `Created plant ${newPlant.name}`);
-    setPlantName("");
+    try {
+      const response = await fetch(
+        `${API_URL}/power-companies/${encodeURIComponent(
+          company.shortName
+        )}/power-plants`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || `Request failed: ${response.status}`);
+      }
+
+      const responseText = await response.text();
+      let created = null;
+      if (responseText) {
+        try {
+          created = JSON.parse(responseText);
+        } catch {
+          /* invalid JSON from server; still try to sync from GET */
+        }
+      }
+      const backendPlantId = created?.id ?? null;
+
+      const { plants: synced } = await syncGridDataFromBackend();
+      const matchId = backendPlantId;
+      const withName = matchId
+        ? synced.map((p) =>
+            p.backendPlantId === matchId
+              ? { ...p, name: plantName.trim() }
+              : p
+          )
+        : (() => {
+            const companyNumericId = Number(selectedCompanyId);
+            const mine = synced.filter((p) => p.companyId === companyNumericId);
+            const latest = mine[mine.length - 1];
+            if (!latest) return synced;
+            return synced.map((p) =>
+              p.id === latest.id ? { ...p, name: plantName.trim() } : p
+            );
+          })();
+      setGridData((prev) => ({ ...prev, plants: withName }));
+
+      const row = matchId
+        ? withName.find((p) => p.backendPlantId === matchId)
+        : withName.find((p) => p.name === plantName.trim());
+      if (row) {
+        setSelectedPlantId(String(row.id));
+      }
+      appendAudit("admin", `Created power plant for ${company.shortName} (backend)`);
+      setPlantName("");
+    } catch (error) {
+      alert(
+        `Could not create power plant in backend. Is the server running?\n\n${error.message}`
+      );
+    }
   };
 
   const createSubstation = () => {

@@ -1,5 +1,6 @@
 package edu.gatech.powergrid;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.javamoney.moneta.Money;
 
 import java.util.ArrayList;
@@ -78,10 +79,13 @@ public class PowerPlant extends Facility {
         return substations.get(id);
     }
 
+    @JsonIgnore
     public HashMap<BillingCycle, Double> getTotalPowerGeneratedPerBillingCycle() {
         return totalPowerGeneratedPerBillingCycle;
     }
 
+    @Override
+    @JsonIgnore
     public PowerCompany getPowerCompany() {
         return powerCompany;
     }
