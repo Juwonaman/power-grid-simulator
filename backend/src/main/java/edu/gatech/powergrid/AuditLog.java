@@ -22,21 +22,9 @@ public class AuditLog {
         return instance;
     }
 
-    public void record(
-            String action,
-            String entityType,
-            String entityId,
-            String message,
-            String powerCompanyShortName
+    public void record(String action, String entityType, String entityId, String message, String powerCompanyShortName
     ) {
-        AuditLogEntry entry = new AuditLogEntry(
-                action,
-                entityType,
-                entityId,
-                message,
-                powerCompanyShortName
-        );
-
+        AuditLogEntry entry = new AuditLogEntry(action, entityType, entityId, message, powerCompanyShortName);
         entries.add(entry);
     }
 

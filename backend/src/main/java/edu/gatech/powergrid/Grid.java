@@ -81,23 +81,6 @@ public class Grid {
         }
     }
 
-    public boolean hasItemsAt(int xCoordinate, int yCoordinate) {
-        String locationKey = createLocationKey(xCoordinate, yCoordinate);
-
-        return itemsByLocation.containsKey(locationKey)
-                && !itemsByLocation.get(locationKey).isEmpty();
-    }
-
-    public List<Object> getAllItems() {
-        List<Object> allItems = new ArrayList<>();
-
-        for (List<Object> itemsAtLocation : itemsByLocation.values()) {
-            allItems.addAll(itemsAtLocation);
-        }
-
-        return allItems;
-    }
-
     public double calculateDistance(
             int firstX,
             int firstY,
@@ -108,16 +91,6 @@ public class Grid {
         int yDifference = firstY - secondY;
 
         return Math.sqrt((xDifference * xDifference) + (yDifference * yDifference));
-    }
-
-    public boolean isWithinDistance(
-            int firstX,
-            int firstY,
-            int secondX,
-            int secondY,
-            int maxDistance
-    ) {
-        return calculateDistance(firstX, firstY, secondX, secondY) <= maxDistance;
     }
 
     public List<Object> getItemsWithinDistance(

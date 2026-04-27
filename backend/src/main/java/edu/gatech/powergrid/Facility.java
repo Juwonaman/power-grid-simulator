@@ -25,6 +25,8 @@ public abstract class Facility {
     }
 
     public abstract PowerCompany getPowerCompany();
+    abstract boolean validateMaxConnections();
+    abstract public boolean validateMaxDistance(int connectionXCoordinate, int connectionYCoordinate);
 
     public String getId() {
         return id;
@@ -42,8 +44,7 @@ public abstract class Facility {
         return yCoordinate;
     }
 
-    abstract boolean validateMaxConnections();
-    abstract public boolean validateMaxDistance(int connectionXCoordinate, int connectionYCoordinate);
+
 
     public HashMap<String, MaintenanceIssue> getMaintenanceIssues() {
         return maintenanceIssues;

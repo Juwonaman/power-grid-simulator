@@ -10,9 +10,6 @@ public class BillingCycle {
     private final Date startDate;
     private final Date endDate;
     private HashMap<String, CustomerBill> customerBills;
-    private Money totalRevenue;
-    private Money totalMaintenanceCost;
-    private Money totalGenerationCost;
     private final PowerCompany powerCompany;
     private final AuditLog auditLog = AuditLog.getInstance();
 
@@ -37,18 +34,6 @@ public class BillingCycle {
 
     public Date getEndDate() {
         return endDate;
-    }
-
-    public Money getTotalRevenue() {
-        return totalRevenue;
-    }
-
-    public Money getTotalMaintenanceCost() {
-        return totalMaintenanceCost;
-    }
-
-    public Money getTotalGenerationCost() {
-        return totalGenerationCost;
     }
 
     public List<CustomerBill> getCustomerBills() {
