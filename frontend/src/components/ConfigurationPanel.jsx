@@ -512,7 +512,7 @@ function ConfigurationPanel({
     }
   };
 
-  const createCustomer = () => {
+  const createCustomer = async () => {
     if (!selectedTransformerId) {
       alert("Select a transformer first.");
       return;
@@ -521,29 +521,120 @@ function ConfigurationPanel({
       alert("Enter a customer name.");
       return;
     }
+    if (!syncGridDataFromBackend) {
+      return;
+    }
 
-    const usage = customerType === "residential" ? 800 : 2500;
-    const rate =
-      customerType === "residential"
-        ? Number(config.residentialRate)
-        : Number(config.commercialRate);
-    const id = nextNumericId(customers);
-    const newCustomer = {
-      id,
+    const company = companies.find(
+      (c) => String(c.id) === selectedCompanyId
+    );
+    const substation = substations.find(
+      (s) => String(s.id) === selectedSubstationId
+    );
+    const plant = plants.find(
+      (p) => String(p.id) === selectedPlantId
+    );
+    const transformer = transformers.find(
+      (t) => String(t.id) === selectedTransformerId
+    );
+    if (
+      !company?.shortName ||
+      !plant?.backendPlantId ||
+      !substation?.backendSubstationId ||
+      !transformer?.backendTransformerId
+    ) {
+      alert(
+        "Select a full company → plant → substation → transformer path synced from the backend before creating a customer."
+      );
+      return;
+    }
+
+    const xCoordinate =
+      Math.round(transformer.x ?? 0) + (Math.floor(Math.random() * 3) + 1);
+    const yCoordinate =
+      Math.round(transformer.y ?? 0) + (Math.floor(Math.random() * 3) + 1);
+    const powerUsagePerDay = customerType === "residential" ? 800 : 2500;
+    const commercialResident = customerType === "commercial";
+    const payload = {
       name: customerName.trim(),
-      type: customerType,
-      transformerId: Number(selectedTransformerId),
-      billDue: usage * rate,
-      usage,
-      paid: false,
+      xCoordinate,
+      yCoordinate,
+      commercialResident,
+      powerUsagePerDay,
     };
 
-    setGridData((previous) => ({
-      ...previous,
-      customers: [...previous.customers, newCustomer],
-    }));
-    appendAudit("admin", `Created customer ${newCustomer.name}`);
-    setCustomerName("");
+    try {
+      const response = await fetch(
+        `${API_URL}/power-companies/${encodeURIComponent(
+          company.shortName
+        )}/power-plants/${encodeURIComponent(
+          plant.backendPlantId
+        )}/substations/${encodeURIComponent(
+          substation.backendSubstationId
+        )}/transformers/${encodeURIComponent(
+          transformer.backendTransformerId
+        )}/customers`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || `Request failed: ${response.status}`);
+      }
+
+      const responseText = await response.text();
+      let created = null;
+      if (responseText) {
+        try {
+          created = JSON.parse(responseText);
+        } catch {
+          /* invalid JSON; still sync from GET */
+        }
+      }
+      const backendAccId = created?.accountId ?? null;
+
+      const { customers: synced } = await syncGridDataFromBackend();
+      const withTweaks = backendAccId
+        ? synced.map((cu) =>
+            cu.backendAccountId === backendAccId
+              ? {
+                  ...cu,
+                  name: customerName.trim(),
+                  type: customerType,
+                }
+              : cu
+          )
+        : (() => {
+            const forTf = synced.filter(
+              (cu) => cu.transformerId === Number(selectedTransformerId)
+            );
+            const latest = forTf[forTf.length - 1];
+            if (!latest) {
+              return synced;
+            }
+            return synced.map((cu) =>
+              cu.id === latest.id
+                ? {
+                    ...cu,
+                    name: customerName.trim(),
+                    type: customerType,
+                  }
+                : cu
+            );
+          })();
+
+      setGridData((prev) => ({ ...prev, customers: withTweaks }));
+      appendAudit("admin", `Created customer ${customerName.trim()} (backend)`);
+      setCustomerName("");
+    } catch (error) {
+      alert(
+        `Could not create customer in backend. Is the server running?\n\n${error.message}`
+      );
+    }
   };
 
   const createEmployee = () => {

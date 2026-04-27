@@ -1,5 +1,7 @@
 package edu.gatech.powergrid;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
@@ -16,6 +18,7 @@ public class Customer {
     private List<CustomerBill> customerBills;
     private final Transformer transformer;
 
+    @JsonIgnore
     Grid grid = Grid.getInstance();
 
     public Customer(String name, int xCoordinate, int yCoordinate, boolean isCommercialResident, Transformer transformer, int powerUsagePerDay) {
@@ -32,6 +35,7 @@ public class Customer {
         this.powerUsagePerDay = powerUsage;
     }
 
+    @JsonIgnore
     public int getPowerUsage(){
         return this.powerUsagePerDay;
     }
@@ -72,8 +76,16 @@ public class Customer {
         return powerUsagePerDay;
     }
 
+    @JsonIgnore
     public Transformer getTransformer() {
         return transformer;
+    }
+
+    /**
+     * For REST JSON: link to parent transformer without serializing {@link #getTransformer()}.
+     */
+    public String getTransformerId() {
+        return transformer.getId();
     }
 
 }

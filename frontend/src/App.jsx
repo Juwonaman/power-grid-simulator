@@ -523,24 +523,95 @@ function App() {
         }
       }
     }
-    return { companies, plants, substations, transformers };
+    const knownCust = prev?.customers || [];
+    const byAccountId = new Map(
+      knownCust
+        .filter((cu) => cu.backendAccountId)
+        .map((cu) => [cu.backendAccountId, cu])
+    );
+    const tfByBackend = new Map(
+      transformers
+        .filter((t) => t.backendTransformerId)
+        .map((t) => [t.backendTransformerId, t])
+    );
+    let nextCId =
+      knownCust.reduce(
+        (maxValue, cu) => Math.max(maxValue, Number(cu.id) || 0),
+        0
+      ) + 1;
+    const customers = [];
+    for (const comp of companies) {
+      const cr = await fetch(
+        `${API_URL}/power-companies/${encodeURIComponent(
+          comp.shortName
+        )}/customers`
+      );
+      if (!cr.ok) {
+        continue;
+      }
+      const cList = await cr.json();
+      if (!Array.isArray(cList)) {
+        continue;
+      }
+      for (const cc of cList) {
+        const tBackId = cc.transformerId;
+        if (!tBackId) {
+          continue;
+        }
+        const tf = tfByBackend.get(tBackId);
+        if (!tf) {
+          continue;
+        }
+        const ex = byAccountId.get(cc.accountId);
+        const isComm = Boolean(cc.commercialResident);
+        const usage = Number(cc.powerUsagePerDay) || 0;
+        const rate = isComm
+          ? comp.commercialRate || 0.2
+          : comp.residentialRate || 0.12;
+        const billDue =
+          ex && ex.billDue != null
+            ? ex.billDue
+            : Math.round(usage * rate * 100) / 100;
+        customers.push({
+          id: ex?.id ?? nextCId,
+          name: ex?.name ?? cc.name,
+          type: isComm ? "commercial" : "residential",
+          transformerId: tf.id,
+          billDue,
+          usage,
+          paid: ex?.paid ?? false,
+          backendAccountId: cc.accountId,
+        });
+        if (!ex) {
+          nextCId += 1;
+        }
+      }
+    }
+    return { companies, plants, substations, transformers, customers };
   };
 
   const syncGridDataFromBackend = async () => {
     const prev = gridDataRef.current;
     try {
-      const { companies, plants, substations, transformers } =
+      const { companies, plants, substations, transformers, customers } =
         await buildGridCompaniesAndPlantsFromBackend(prev);
-      setGridData((p) => ({ ...p, companies, plants, substations, transformers }));
+      setGridData((p) => ({
+        ...p,
+        companies,
+        plants,
+        substations,
+        transformers,
+        customers,
+      }));
       setConfig((c) => ({
         ...c,
         numberOfCompanies: companies.length,
       }));
       appendAudit(
         "admin",
-        "Synced companies, power plants, substations, and transformers from backend"
+        "Synced companies, power plants, substations, transformers, and customers from backend"
       );
-      return { companies, plants, substations, transformers };
+      return { companies, plants, substations, transformers, customers };
     } catch (error) {
       appendAudit("admin", `Backend sync failed: ${error.message}`);
       throw error;
