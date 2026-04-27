@@ -34,6 +34,10 @@ const getPlantXY = (pp) => {
 };
 
 const DEFAULT_CONFIG = {
+  // Simulation Dimensions
+  width: 100,
+  height: 100,
+
   // Damage / Gopher Settings
   maxDamageRange: 25,
   gopherDamageLikelihood: 0.25,
@@ -41,8 +45,9 @@ const DEFAULT_CONFIG = {
   
   // Connection Limits
   maxPlantConnections: 5,
-  maxSubstationConnections: 8,
-  maxTransformerConnections: 4,
+  maxPowerplantConnections: 20,
+  maxSubstationConnections: 10,
+  maxTransformerConnections: 5,
   maxDistance: 25,
   maxPoplToSubDistance: 100,
   maxSubToTranDistance: 100,
@@ -231,7 +236,7 @@ function App() {
     const persisted = localStorage.getItem("grid-config");
     if (persisted) {
       try {
-        return JSON.parse(persisted);
+        return { ...DEFAULT_CONFIG, ...JSON.parse(persisted) };
       } catch (error) {
         localStorage.removeItem("grid-config");
         return DEFAULT_CONFIG;
@@ -773,6 +778,59 @@ function App() {
     appendAudit("operator", `Ran gopher damage simulation across ${facilities.length} facilities`);
   };
 
+  const buildStartSimulationPayload = (currentConfig) => ({
+    width: Number(currentConfig.width),
+    height: Number(currentConfig.height),
+    gopherDamageProximity: Number(currentConfig.gopherDamageProximity),
+    lowMinRepairHours: Number(currentConfig.lowMinRepairHours),
+    lowMaxRepairHours: Number(currentConfig.lowMaxRepairHours),
+    mediumMinRepairHours: Number(currentConfig.mediumMinRepairHours),
+    mediumMaxRepairHours: Number(currentConfig.mediumMaxRepairHours),
+    highMinRepairHours: Number(currentConfig.highMinRepairHours),
+    highMaxRepairHours: Number(currentConfig.highMaxRepairHours),
+    crucialMinRepairHours: Number(currentConfig.crucialMinRepairHours),
+    crucialMaxRepairHours: Number(currentConfig.crucialMaxRepairHours),
+    lowMinMaterialCost: Number(currentConfig.lowMinMaterialCost),
+    lowMaxMaterialCost: Number(currentConfig.lowMaxMaterialCost),
+    mediumMinMaterialCost: Number(currentConfig.mediumMinMaterialCost),
+    mediumMaxMaterialCost: Number(currentConfig.mediumMaxMaterialCost),
+    highMinMaterialCost: Number(currentConfig.highMinMaterialCost),
+    highMaxMaterialCost: Number(currentConfig.highMaxMaterialCost),
+    crucialMinMaterialCost: Number(currentConfig.crucialMinMaterialCost),
+    crucialMaxMaterialCost: Number(currentConfig.crucialMaxMaterialCost),
+    maxPoplToSubDistance: Number(currentConfig.maxPoplToSubDistance),
+    maxSubToTranDistance: Number(currentConfig.maxSubToTranDistance),
+    maxTranToCustDistance: Number(currentConfig.maxTranToCustDistance),
+    maxPowerplantConnections: Number(
+      currentConfig.maxPowerplantConnections ?? currentConfig.maxPlantConnections
+    ),
+    maxSubstationConnections: Number(currentConfig.maxSubstationConnections),
+    maxTransformerConnections: Number(currentConfig.maxTransformerConnections),
+  });
+
+  const callSimulationLifecycleApi = async (endpoint, actionLabel) => {
+    const payload = buildStartSimulationPayload(config);
+    const hasInvalidNumber = Object.values(payload).some(
+      (value) => !Number.isFinite(value) || value <= 0
+    );
+    if (hasInvalidNumber) {
+      throw new Error("All simulation config values must be positive numbers.");
+    }
+
+    const response = await fetch(`${API_URL}${endpoint}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(errorText || `Request failed: ${response.status}`);
+    }
+
+    await syncGridDataFromBackend();
+    appendAudit("admin", `${actionLabel} simulation with updated backend config`);
+  };
+
   const renderPage = () => {
     switch (page) {
       case "config":
@@ -785,6 +843,12 @@ function App() {
             gridData={gridData}
             setGridData={setGridData}
             syncGridDataFromBackend={syncGridDataFromBackend}
+            startSimulation={() =>
+              callSimulationLifecycleApi("/simulation/start", "Started")
+            }
+            restartSimulation={() =>
+              callSimulationLifecycleApi("/simulation/restart", "Restarted")
+            }
           />
         );
       case "gophers":

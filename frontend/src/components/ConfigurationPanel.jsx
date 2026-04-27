@@ -122,6 +122,8 @@ function ConfigurationPanel({
   gridData,
   setGridData,
   syncGridDataFromBackend,
+  startSimulation,
+  restartSimulation,
 }) {
   const [companyLongName, setCompanyLongName] = useState("");
   const [companyShortName, setCompanyShortName] = useState("");
@@ -1033,12 +1035,39 @@ function ConfigurationPanel({
 
   const handleSubmit = () => {
     const normalizedConfig = {
+      width: Number(config.width),
+      height: Number(config.height),
       maxDamageRange: Number(config.maxDamageRange),
       gopherDamageLikelihood: Number(config.gopherDamageLikelihood),
-      maxPlantConnections: Number(config.maxPlantConnections),
+      gopherDamageProximity: Number(config.gopherDamageProximity),
+      maxPlantConnections: Number(
+        config.maxPowerplantConnections ?? config.maxPlantConnections
+      ),
+      maxPowerplantConnections: Number(
+        config.maxPowerplantConnections ?? config.maxPlantConnections
+      ),
       maxSubstationConnections: Number(config.maxSubstationConnections),
       maxTransformerConnections: Number(config.maxTransformerConnections),
       maxDistance: Number(config.maxDistance),
+      maxPoplToSubDistance: Number(config.maxPoplToSubDistance),
+      maxSubToTranDistance: Number(config.maxSubToTranDistance),
+      maxTranToCustDistance: Number(config.maxTranToCustDistance),
+      lowMinRepairHours: Number(config.lowMinRepairHours),
+      lowMaxRepairHours: Number(config.lowMaxRepairHours),
+      mediumMinRepairHours: Number(config.mediumMinRepairHours),
+      mediumMaxRepairHours: Number(config.mediumMaxRepairHours),
+      highMinRepairHours: Number(config.highMinRepairHours),
+      highMaxRepairHours: Number(config.highMaxRepairHours),
+      crucialMinRepairHours: Number(config.crucialMinRepairHours),
+      crucialMaxRepairHours: Number(config.crucialMaxRepairHours),
+      lowMinMaterialCost: Number(config.lowMinMaterialCost),
+      lowMaxMaterialCost: Number(config.lowMaxMaterialCost),
+      mediumMinMaterialCost: Number(config.mediumMinMaterialCost),
+      mediumMaxMaterialCost: Number(config.mediumMaxMaterialCost),
+      highMinMaterialCost: Number(config.highMinMaterialCost),
+      highMaxMaterialCost: Number(config.highMaxMaterialCost),
+      crucialMinMaterialCost: Number(config.crucialMinMaterialCost),
+      crucialMaxMaterialCost: Number(config.crucialMaxMaterialCost),
       residentialRate: Number(config.residentialRate),
       commercialRate: Number(config.commercialRate),
     };
@@ -1069,7 +1098,7 @@ function ConfigurationPanel({
       return;
     }
 
-    setConfig(JSON.parse(persisted));
+    setConfig({ ...defaultConfig, ...JSON.parse(persisted) });
     appendAudit("admin", "Loaded saved configuration");
   };
 
@@ -1089,6 +1118,26 @@ function ConfigurationPanel({
           <div className="config-section">
             <h2>Damage / Gopher Settings</h2>
             <div className="form-grid">
+              <label htmlFor="width">Grid Width: {config.width}</label>
+              <input
+                id="width"
+                name="width"
+                type="number"
+                min="1"
+                value={config.width}
+                onChange={handleChange}
+              />
+
+              <label htmlFor="height">Grid Height: {config.height}</label>
+              <input
+                id="height"
+                name="height"
+                type="number"
+                min="1"
+                value={config.height}
+                onChange={handleChange}
+              />
+
               <label htmlFor="maxDamageRange">Max Damage Range: {config.maxDamageRange}</label>
               <input
                 id="maxDamageRange"
@@ -1111,6 +1160,18 @@ function ConfigurationPanel({
                 value={config.gopherDamageLikelihood}
                 onChange={handleChange}
               />
+
+              <label htmlFor="gopherDamageProximity">
+                Gopher Damage Proximity: {config.gopherDamageProximity}
+              </label>
+              <input
+                id="gopherDamageProximity"
+                name="gopherDamageProximity"
+                type="number"
+                min="1"
+                value={config.gopherDamageProximity}
+                onChange={handleChange}
+              />
             </div>
           </div>
 
@@ -1118,12 +1179,15 @@ function ConfigurationPanel({
           <div className="config-section">
             <h2>Connection Limits</h2>
             <div className="form-grid">
-              <label htmlFor="maxPlantConnections">Max Plant Connections: {config.maxPlantConnections}</label>
+              <label htmlFor="maxPowerplantConnections">
+                Max PowerPlant Connections:{" "}
+                {config.maxPowerplantConnections ?? config.maxPlantConnections}
+              </label>
               <input
-                id="maxPlantConnections"
-                name="maxPlantConnections"
+                id="maxPowerplantConnections"
+                name="maxPowerplantConnections"
                 type="number"
-                value={config.maxPlantConnections}
+                value={config.maxPowerplantConnections ?? config.maxPlantConnections}
                 onChange={handleChange}
               />
 
@@ -1153,6 +1217,86 @@ function ConfigurationPanel({
                 value={config.maxDistance}
                 onChange={handleChange}
               />
+
+              <label htmlFor="maxPoplToSubDistance">
+                Max Plant-to-Substation Distance: {config.maxPoplToSubDistance}
+              </label>
+              <input
+                id="maxPoplToSubDistance"
+                name="maxPoplToSubDistance"
+                type="number"
+                min="1"
+                value={config.maxPoplToSubDistance}
+                onChange={handleChange}
+              />
+
+              <label htmlFor="maxSubToTranDistance">
+                Max Substation-to-Transformer Distance: {config.maxSubToTranDistance}
+              </label>
+              <input
+                id="maxSubToTranDistance"
+                name="maxSubToTranDistance"
+                type="number"
+                min="1"
+                value={config.maxSubToTranDistance}
+                onChange={handleChange}
+              />
+
+              <label htmlFor="maxTranToCustDistance">
+                Max Transformer-to-Customer Distance: {config.maxTranToCustDistance}
+              </label>
+              <input
+                id="maxTranToCustDistance"
+                name="maxTranToCustDistance"
+                type="number"
+                min="1"
+                value={config.maxTranToCustDistance}
+                onChange={handleChange}
+              />
+            </div>
+          </div>
+
+          <div className="config-section">
+            <h2>Repair Hour Ranges</h2>
+            <div className="form-grid">
+              <label htmlFor="lowMinRepairHours">Low Min Repair Hours: {config.lowMinRepairHours}</label>
+              <input id="lowMinRepairHours" name="lowMinRepairHours" type="number" min="1" value={config.lowMinRepairHours} onChange={handleChange} />
+              <label htmlFor="lowMaxRepairHours">Low Max Repair Hours: {config.lowMaxRepairHours}</label>
+              <input id="lowMaxRepairHours" name="lowMaxRepairHours" type="number" min="1" value={config.lowMaxRepairHours} onChange={handleChange} />
+              <label htmlFor="mediumMinRepairHours">Medium Min Repair Hours: {config.mediumMinRepairHours}</label>
+              <input id="mediumMinRepairHours" name="mediumMinRepairHours" type="number" min="1" value={config.mediumMinRepairHours} onChange={handleChange} />
+              <label htmlFor="mediumMaxRepairHours">Medium Max Repair Hours: {config.mediumMaxRepairHours}</label>
+              <input id="mediumMaxRepairHours" name="mediumMaxRepairHours" type="number" min="1" value={config.mediumMaxRepairHours} onChange={handleChange} />
+              <label htmlFor="highMinRepairHours">High Min Repair Hours: {config.highMinRepairHours}</label>
+              <input id="highMinRepairHours" name="highMinRepairHours" type="number" min="1" value={config.highMinRepairHours} onChange={handleChange} />
+              <label htmlFor="highMaxRepairHours">High Max Repair Hours: {config.highMaxRepairHours}</label>
+              <input id="highMaxRepairHours" name="highMaxRepairHours" type="number" min="1" value={config.highMaxRepairHours} onChange={handleChange} />
+              <label htmlFor="crucialMinRepairHours">Crucial Min Repair Hours: {config.crucialMinRepairHours}</label>
+              <input id="crucialMinRepairHours" name="crucialMinRepairHours" type="number" min="1" value={config.crucialMinRepairHours} onChange={handleChange} />
+              <label htmlFor="crucialMaxRepairHours">Crucial Max Repair Hours: {config.crucialMaxRepairHours}</label>
+              <input id="crucialMaxRepairHours" name="crucialMaxRepairHours" type="number" min="1" value={config.crucialMaxRepairHours} onChange={handleChange} />
+            </div>
+          </div>
+
+          <div className="config-section">
+            <h2>Material Cost Ranges</h2>
+            <div className="form-grid">
+              <label htmlFor="lowMinMaterialCost">Low Min Material Cost: {config.lowMinMaterialCost}</label>
+              <input id="lowMinMaterialCost" name="lowMinMaterialCost" type="number" min="1" value={config.lowMinMaterialCost} onChange={handleChange} />
+              <label htmlFor="lowMaxMaterialCost">Low Max Material Cost: {config.lowMaxMaterialCost}</label>
+              <input id="lowMaxMaterialCost" name="lowMaxMaterialCost" type="number" min="1" value={config.lowMaxMaterialCost} onChange={handleChange} />
+              <label htmlFor="mediumMinMaterialCost">Medium Min Material Cost: {config.mediumMinMaterialCost}</label>
+              <input id="mediumMinMaterialCost" name="mediumMinMaterialCost" type="number" min="1" value={config.mediumMinMaterialCost} onChange={handleChange} />
+              <label htmlFor="mediumMaxMaterialCost">Medium Max Material Cost: {config.mediumMaxMaterialCost}</label>
+              <input id="mediumMaxMaterialCost" name="mediumMaxMaterialCost" type="number" min="1" value={config.mediumMaxMaterialCost} onChange={handleChange} />
+              <label htmlFor="highMinMaterialCost">High Min Material Cost: {config.highMinMaterialCost}</label>
+              <input id="highMinMaterialCost" name="highMinMaterialCost" type="number" min="1" value={config.highMinMaterialCost} onChange={handleChange} />
+              <label htmlFor="highMaxMaterialCost">High Max Material Cost: {config.highMaxMaterialCost}</label>
+              <input id="highMaxMaterialCost" name="highMaxMaterialCost" type="number" min="1" value={config.highMaxMaterialCost} onChange={handleChange} />
+              <label htmlFor="crucialMinMaterialCost">Crucial Min Material Cost: {config.crucialMinMaterialCost}</label>
+              <input id="crucialMinMaterialCost" name="crucialMinMaterialCost" type="number" min="1" value={config.crucialMinMaterialCost} onChange={handleChange} />
+              <label htmlFor="crucialMaxMaterialCost">Crucial Max Material Cost: {config.crucialMaxMaterialCost}</label>
+              <input id="crucialMaxMaterialCost" name="crucialMaxMaterialCost" type="number" min="1" value={config.crucialMaxMaterialCost} onChange={handleChange} />
             </div>
           </div>
 
@@ -1160,6 +1304,30 @@ function ConfigurationPanel({
             <button onClick={handleSubmit}>Save Config</button>
             <button onClick={loadSavedConfig}>Load Saved Config</button>
             <button onClick={resetToDefaults}>Reset Defaults</button>
+            <button
+              onClick={async () => {
+                try {
+                  await startSimulation?.();
+                  alert("Simulation started.");
+                } catch (error) {
+                  alert(`Could not start simulation.\n\n${error.message}`);
+                }
+              }}
+            >
+              Start Simulation
+            </button>
+            <button
+              onClick={async () => {
+                try {
+                  await restartSimulation?.();
+                  alert("Simulation restarted.");
+                } catch (error) {
+                  alert(`Could not restart simulation.\n\n${error.message}`);
+                }
+              }}
+            >
+              Restart Simulation
+            </button>
           </div>
         </div>
 
