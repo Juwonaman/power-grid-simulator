@@ -154,15 +154,20 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit }) {
           <div className="config-section">
             <h2>Company Setup</h2>
             <div className="form-grid">
-              <label htmlFor="numberOfCompanies">Number of Companies: {config.numberOfCompanies}</label>
-              <input
-                id="numberOfCompanies"
-                name="numberOfCompanies"
-                type="number"
-                value={config.numberOfCompanies}
-                onChange={handleChange}
-              />
+              <label>Companies: {config.numberOfCompanies}</label>
 
+<button
+  type="button"
+  onClick={() => {
+    setConfig((prevConfig) => ({
+      ...prevConfig,
+      numberOfCompanies: Number(prevConfig.numberOfCompanies || 0) + 1,
+    }));
+    appendAudit("admin", "Added company to configuration");
+  }}
+>
+  Add Company
+</button>
               <label htmlFor="plantsPerCompany">Plants Per Company: {config.plantsPerCompany}</label>
               <input
                 id="plantsPerCompany"
