@@ -246,7 +246,7 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
           <p>Substations: {gridData.substations.length}</p>
           <p>Transformers: {gridData.transformers.length}</p>
           <p>Customers: {gridData.customers.length}</p>
-          <p>Employees: {gridData.companies.length * config.employeesPerCompany}</p>
+          <p>Employees: {gridData.employees?.length ?? 0}</p>
         </div>
 
         <div className="card">

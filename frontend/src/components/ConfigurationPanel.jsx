@@ -1,9 +1,330 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
-function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit, addCompanyToBackend }) {
+function ConfigurationPanel({
+  config,
+  setConfig,
+  defaultConfig,
+  appendAudit,
+  gridData,
+  setGridData,
+}) {
+  const [companyLongName, setCompanyLongName] = useState("");
+  const [companyShortName, setCompanyShortName] = useState("");
+  const [selectedCompanyId, setSelectedCompanyId] = useState("");
+  const [plantName, setPlantName] = useState("");
+  const [selectedPlantId, setSelectedPlantId] = useState("");
+  const [substationName, setSubstationName] = useState("");
+  const [selectedSubstationId, setSelectedSubstationId] = useState("");
+  const [transformerName, setTransformerName] = useState("");
+  const [selectedTransformerId, setSelectedTransformerId] = useState("");
+  const [customerName, setCustomerName] = useState("");
+  const [customerType, setCustomerType] = useState("residential");
+  const [employeeName, setEmployeeName] = useState("");
+  const [employeeRate, setEmployeeRate] = useState("25");
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
+
   const handleChange = (event) => {
     const { name, value } = event.target;
     setConfig((prevConfig) => ({ ...prevConfig, [name]: value }));
+  };
+
+  const nextNumericId = (items) =>
+    items.reduce((maxValue, item) => Math.max(maxValue, Number(item.id) || 0), 0) + 1;
+
+  const companies = gridData.companies || [];
+  const plants = gridData.plants || [];
+  const substations = gridData.substations || [];
+  const transformers = gridData.transformers || [];
+  const customers = gridData.customers || [];
+  const employees = gridData.employees || [];
+
+  useEffect(() => {
+    if (!companies.some((company) => String(company.id) === selectedCompanyId)) {
+      setSelectedCompanyId(companies[0] ? String(companies[0].id) : "");
+    }
+  }, [companies, selectedCompanyId]);
+
+  const companyPlants = useMemo(
+    () => plants.filter((plant) => String(plant.companyId) === selectedCompanyId),
+    [plants, selectedCompanyId]
+  );
+
+  useEffect(() => {
+    if (!companyPlants.some((plant) => String(plant.id) === selectedPlantId)) {
+      setSelectedPlantId(companyPlants[0] ? String(companyPlants[0].id) : "");
+    }
+  }, [companyPlants, selectedPlantId]);
+
+  const plantSubstations = useMemo(
+    () =>
+      substations.filter(
+        (substation) => String(substation.sourcePlantId) === selectedPlantId
+      ),
+    [substations, selectedPlantId]
+  );
+
+  useEffect(() => {
+    if (
+      !plantSubstations.some(
+        (substation) => String(substation.id) === selectedSubstationId
+      )
+    ) {
+      setSelectedSubstationId(
+        plantSubstations[0] ? String(plantSubstations[0].id) : ""
+      );
+    }
+  }, [plantSubstations, selectedSubstationId]);
+
+  const substationTransformers = useMemo(
+    () =>
+      transformers.filter(
+        (transformer) =>
+          String(transformer.sourceSubstationId) === selectedSubstationId
+      ),
+    [transformers, selectedSubstationId]
+  );
+
+  useEffect(() => {
+    if (
+      !substationTransformers.some(
+        (transformer) => String(transformer.id) === selectedTransformerId
+      )
+    ) {
+      setSelectedTransformerId(
+        substationTransformers[0] ? String(substationTransformers[0].id) : ""
+      );
+    }
+  }, [substationTransformers, selectedTransformerId]);
+
+  useEffect(() => {
+    if (!employees.some((employee) => String(employee.id) === selectedEmployeeId)) {
+      setSelectedEmployeeId(employees[0] ? String(employees[0].id) : "");
+    }
+  }, [employees, selectedEmployeeId]);
+
+  const createCompany = () => {
+    if (!companyLongName.trim() || !companyShortName.trim()) {
+      alert("Enter both longName and shortName.");
+      return;
+    }
+
+    const shortNameExists = companies.some(
+      (company) => company.shortName.toUpperCase() === companyShortName.trim().toUpperCase()
+    );
+    if (shortNameExists) {
+      alert("shortName already exists. Use a unique value like C3 or GA_POWER.");
+      return;
+    }
+
+    const id = nextNumericId(companies);
+    const newCompany = {
+      id,
+      longName: companyLongName.trim(),
+      shortName: companyShortName.trim(),
+      residentialRate: Number(config.residentialRate),
+      commercialRate: Number(config.commercialRate),
+      revenue: 0,
+      totalCosts: 0,
+    };
+
+    setGridData((previous) => ({
+      ...previous,
+      companies: [...companies, newCompany],
+    }));
+    setSelectedCompanyId(String(id));
+    appendAudit("admin", `Created company ${newCompany.shortName}`);
+    setCompanyLongName("");
+    setCompanyShortName("");
+  };
+
+  const createPlant = () => {
+    if (!selectedCompanyId) {
+      alert("Select a company first.");
+      return;
+    }
+    if (!plantName.trim()) {
+      alert("Enter a plant name.");
+      return;
+    }
+
+    const id = nextNumericId(plants);
+    const newPlant = {
+      id,
+      companyId: Number(selectedCompanyId),
+      name: plantName.trim(),
+      x: Math.round(Math.random() * 100),
+      y: Math.round(Math.random() * 100),
+      health: 100,
+    };
+
+    setGridData((previous) => ({
+      ...previous,
+      plants: [...previous.plants, newPlant],
+    }));
+    setSelectedPlantId(String(id));
+    appendAudit("admin", `Created plant ${newPlant.name}`);
+    setPlantName("");
+  };
+
+  const createSubstation = () => {
+    if (!selectedPlantId) {
+      alert("Select a plant first.");
+      return;
+    }
+    if (!substationName.trim()) {
+      alert("Enter a substation name.");
+      return;
+    }
+
+    const plant = plants.find((entry) => String(entry.id) === selectedPlantId);
+    const id = nextNumericId(substations);
+    const newSubstation = {
+      id,
+      sourcePlantId: Number(selectedPlantId),
+      name: substationName.trim(),
+      x: (plant?.x ?? 0) + Math.round(Math.random() * 10),
+      y: (plant?.y ?? 0) + Math.round(Math.random() * 10),
+      health: 100,
+    };
+
+    setGridData((previous) => ({
+      ...previous,
+      substations: [...previous.substations, newSubstation],
+    }));
+    setSelectedSubstationId(String(id));
+    appendAudit("admin", `Created substation ${newSubstation.name}`);
+    setSubstationName("");
+  };
+
+  const createTransformer = () => {
+    if (!selectedSubstationId) {
+      alert("Select a substation first.");
+      return;
+    }
+    if (!transformerName.trim()) {
+      alert("Enter a transformer name.");
+      return;
+    }
+
+    const substation = substations.find(
+      (entry) => String(entry.id) === selectedSubstationId
+    );
+    const id = nextNumericId(transformers);
+    const newTransformer = {
+      id,
+      sourceSubstationId: Number(selectedSubstationId),
+      name: transformerName.trim(),
+      x: (substation?.x ?? 0) + Math.round(Math.random() * 5),
+      y: (substation?.y ?? 0) + Math.round(Math.random() * 5),
+      health: 100,
+    };
+
+    setGridData((previous) => ({
+      ...previous,
+      transformers: [...previous.transformers, newTransformer],
+    }));
+    setSelectedTransformerId(String(id));
+    appendAudit("admin", `Created transformer ${newTransformer.name}`);
+    setTransformerName("");
+  };
+
+  const createCustomer = () => {
+    if (!selectedTransformerId) {
+      alert("Select a transformer first.");
+      return;
+    }
+    if (!customerName.trim()) {
+      alert("Enter a customer name.");
+      return;
+    }
+
+    const usage = customerType === "residential" ? 800 : 2500;
+    const rate =
+      customerType === "residential"
+        ? Number(config.residentialRate)
+        : Number(config.commercialRate);
+    const id = nextNumericId(customers);
+    const newCustomer = {
+      id,
+      name: customerName.trim(),
+      type: customerType,
+      transformerId: Number(selectedTransformerId),
+      billDue: usage * rate,
+      usage,
+      paid: false,
+    };
+
+    setGridData((previous) => ({
+      ...previous,
+      customers: [...previous.customers, newCustomer],
+    }));
+    appendAudit("admin", `Created customer ${newCustomer.name}`);
+    setCustomerName("");
+  };
+
+  const createEmployee = () => {
+    if (!employeeName.trim()) {
+      alert("Enter an employee name.");
+      return;
+    }
+    const hourlyRate = Number(employeeRate);
+    if (Number.isNaN(hourlyRate) || hourlyRate <= 0) {
+      alert("Enter a valid hourly rate.");
+      return;
+    }
+
+    const id = nextNumericId(employees);
+    const newEmployee = {
+      id,
+      name: employeeName.trim(),
+      hourlyRate,
+      companyId: null,
+      hiringDate: null,
+    };
+
+    setGridData((previous) => ({
+      ...previous,
+      employees: [...employees, newEmployee],
+    }));
+    setSelectedEmployeeId(String(id));
+    appendAudit("admin", `Created employee ${newEmployee.name}`);
+    setEmployeeName("");
+  };
+
+  const hireEmployeeToCompany = () => {
+    if (!selectedCompanyId) {
+      alert("Select a company first.");
+      return;
+    }
+    if (!selectedEmployeeId) {
+      alert("Select an employee first.");
+      return;
+    }
+
+    const selectedCompany = companies.find(
+      (company) => String(company.id) === selectedCompanyId
+    );
+    const employee = employees.find(
+      (entry) => String(entry.id) === selectedEmployeeId
+    );
+
+    setGridData((previous) => ({
+      ...previous,
+      employees: previous.employees.map((entry) =>
+        String(entry.id) === selectedEmployeeId
+          ? {
+              ...entry,
+              companyId: Number(selectedCompanyId),
+              hiringDate: new Date().toISOString().slice(0, 10),
+            }
+          : entry
+      ),
+    }));
+
+    appendAudit(
+      "admin",
+      `Hired ${employee?.name || "employee"} to ${selectedCompany?.shortName || "company"}`
+    );
   };
 
   const handleSubmit = () => {
@@ -17,12 +338,6 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit, add
       maxDistance: Number(config.maxDistance),
       residentialRate: Number(config.residentialRate),
       commercialRate: Number(config.commercialRate),
-      numberOfCompanies: Number(config.numberOfCompanies),
-      plantsPerCompany: Number(config.plantsPerCompany),
-      substationsPerPlant: Number(config.substationsPerPlant),
-      transformersPerSubstation: Number(config.transformersPerSubstation),
-      customersPerPlant: Number(config.customersPerPlant),
-      employeesPerCompany: Number(config.employeesPerCompany),
     };
 
     const hasInvalidInput = Object.values(normalizedConfig).some(
@@ -37,7 +352,7 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit, add
       return;
     }
 
-    setConfig(normalizedConfig);
+    setConfig((previous) => ({ ...previous, ...normalizedConfig }));
     localStorage.setItem("grid-config", JSON.stringify(normalizedConfig));
     appendAudit("admin", "Updated system configuration");
     alert("Configuration saved.");
@@ -146,6 +461,12 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit, add
               />
             </div>
           </div>
+
+          <div className="button-row">
+            <button onClick={handleSubmit}>Save Config</button>
+            <button onClick={loadSavedConfig}>Load Saved Config</button>
+            <button onClick={resetToDefaults}>Reset Defaults</button>
+          </div>
         </div>
 
         {/* RIGHT COLUMN - Company Settings */}
@@ -154,66 +475,22 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit, add
           <div className="config-section">
             <h2>Company Setup</h2>
             <div className="form-grid">
-              <label>Companies: {config.numberOfCompanies}</label>
-
-<button
-  type="button"
-  onClick={async () => {
-    try {
-      await addCompanyToBackend();
-    } catch (error) {
-      alert(`Failed to add company: ${error.message}`);
-    }
-  }}
->
-  Add Company
-</button>
-              <label htmlFor="plantsPerCompany">Plants Per Company: {config.plantsPerCompany}</label>
+              <label htmlFor="companyLongName">1) Create Company (longName)</label>
               <input
-                id="plantsPerCompany"
-                name="plantsPerCompany"
-                type="number"
-                value={config.plantsPerCompany}
-                onChange={handleChange}
+                id="companyLongName"
+                type="text"
+                value={companyLongName}
+                onChange={(event) => setCompanyLongName(event.target.value)}
+                placeholder="Company 1 Long Name"
               />
-
-              <label htmlFor="substationsPerPlant">Substations Per Plant: {config.substationsPerPlant}</label>
+              <label htmlFor="companyShortName">shortName (C1, C2, GA_POWER)</label>
               <input
-                id="substationsPerPlant"
-                name="substationsPerPlant"
-                type="number"
-                value={config.substationsPerPlant}
-                onChange={handleChange}
+                id="companyShortName"
+                type="text"
+                value={companyShortName}
+                onChange={(event) => setCompanyShortName(event.target.value)}
+                placeholder="C1"
               />
-
-              <label htmlFor="transformersPerSubstation">Transformers Per Substations: {config.transformersPerSubstation}</label>
-              <input
-                id="transformersPerSubstation"
-                name="transformersPerSubstation"
-                type="number"
-                value={config.transformersPerSubstation}
-                onChange={handleChange}
-              />
-
-              <label htmlFor="customersPerPlant">Customers Per Plants: {config.customersPerPlant}</label>
-              <input
-                id="customersPerPlant"
-                name="customersPerPlant"
-                type="number"
-                value={config.customersPerPlant}
-                onChange={handleChange}
-              />
-
-              <label htmlFor="employeesPerCompany">Employees Per Company: {config.employeesPerCompany}</label>
-              <input
-                id="employeesPerCompany"
-                name="employeesPerCompany"
-                type="number"
-                value={config.employeesPerCompany}
-                onChange={handleChange}
-              />
-            </div>          
-            <div className="form-grid">
               <label htmlFor="residentialRate">Residential Rate: {config.residentialRate}</label>
               <input
                 id="residentialRate"
@@ -223,7 +500,6 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit, add
                 value={config.residentialRate}
                 onChange={handleChange}
               />
-
               <label htmlFor="commercialRate">Commercial Rate: {config.commercialRate}</label>
               <input
                 id="commercialRate"
@@ -233,16 +509,190 @@ function ConfigurationPanel({ config, setConfig, defaultConfig, appendAudit, add
                 value={config.commercialRate}
                 onChange={handleChange}
               />
-            </div>
+              <button type="button" onClick={createCompany}>
+                Create Company
+              </button>
+
+              <label htmlFor="companySelect">2) Select Company</label>
+              <select
+                id="companySelect"
+                value={selectedCompanyId}
+                onChange={(event) => setSelectedCompanyId(event.target.value)}
+              >
+                {companies.length === 0 ? (
+                  <option value="">No companies</option>
+                ) : (
+                  companies.map((company) => (
+                    <option key={company.id} value={company.id}>
+                      {company.shortName} - {company.longName}
+                    </option>
+                  ))
+                )}
+              </select>
+
+              <label htmlFor="plantName">3) Create Plant under selected company</label>
+              <input
+                id="plantName"
+                type="text"
+                value={plantName}
+                onChange={(event) => setPlantName(event.target.value)}
+                placeholder="Plant Alpha"
+              />
+              <button type="button" onClick={createPlant}>
+                Create Plant
+              </button>
+
+              <label htmlFor="plantSelect">4) Select Plant</label>
+              <select
+                id="plantSelect"
+                value={selectedPlantId}
+                onChange={(event) => setSelectedPlantId(event.target.value)}
+              >
+                {companyPlants.length === 0 ? (
+                  <option value="">No plants</option>
+                ) : (
+                  companyPlants.map((plant) => (
+                    <option key={plant.id} value={plant.id}>
+                      {plant.name}
+                    </option>
+                  ))
+                )}
+              </select>
+
+              <label htmlFor="substationName">
+                5) Create Substation under selected plant
+              </label>
+              <input
+                id="substationName"
+                type="text"
+                value={substationName}
+                onChange={(event) => setSubstationName(event.target.value)}
+                placeholder="Substation A"
+              />
+              <button type="button" onClick={createSubstation}>
+                Create Substation
+              </button>
+
+              <label htmlFor="substationSelect">6) Select Substation</label>
+              <select
+                id="substationSelect"
+                value={selectedSubstationId}
+                onChange={(event) => setSelectedSubstationId(event.target.value)}
+              >
+                {plantSubstations.length === 0 ? (
+                  <option value="">No substations</option>
+                ) : (
+                  plantSubstations.map((substation) => (
+                    <option key={substation.id} value={substation.id}>
+                      {substation.name}
+                    </option>
+                  ))
+                )}
+              </select>
+
+              <label htmlFor="transformerName">
+                7) Create Transformer under selected substation
+              </label>
+              <input
+                id="transformerName"
+                type="text"
+                value={transformerName}
+                onChange={(event) => setTransformerName(event.target.value)}
+                placeholder="Transformer 1"
+              />
+              <button type="button" onClick={createTransformer}>
+                Create Transformer
+              </button>
+
+              <label htmlFor="transformerSelect">8) Select Transformer</label>
+              <select
+                id="transformerSelect"
+                value={selectedTransformerId}
+                onChange={(event) => setSelectedTransformerId(event.target.value)}
+              >
+                {substationTransformers.length === 0 ? (
+                  <option value="">No transformers</option>
+                ) : (
+                  substationTransformers.map((transformer) => (
+                    <option key={transformer.id} value={transformer.id}>
+                      {transformer.name}
+                    </option>
+                  ))
+                )}
+              </select>
+
+              <label htmlFor="customerName">
+                9) Create Customer under selected transformer
+              </label>
+              <input
+                id="customerName"
+                type="text"
+                value={customerName}
+                onChange={(event) => setCustomerName(event.target.value)}
+                placeholder="Customer Name"
+              />
+              <label htmlFor="customerType">Customer Type</label>
+              <select
+                id="customerType"
+                value={customerType}
+                onChange={(event) => setCustomerType(event.target.value)}
+              >
+                <option value="residential">residential</option>
+                <option value="commercial">commercial</option>
+              </select>
+              <button type="button" onClick={createCustomer}>
+                Create Customer
+              </button>
+
+              <label htmlFor="employeeName">10) Create Employee</label>
+              <input
+                id="employeeName"
+                type="text"
+                value={employeeName}
+                onChange={(event) => setEmployeeName(event.target.value)}
+                placeholder="Employee Name"
+              />
+              <label htmlFor="employeeRate">Hourly Rate</label>
+              <input
+                id="employeeRate"
+                type="number"
+                value={employeeRate}
+                onChange={(event) => setEmployeeRate(event.target.value)}
+              />
+              <button type="button" onClick={createEmployee}>
+                Create Employee
+              </button>
+
+              <label htmlFor="employeeSelect">11) Hire Employee to selected company</label>
+              <select
+                id="employeeSelect"
+                value={selectedEmployeeId}
+                onChange={(event) => setSelectedEmployeeId(event.target.value)}
+              >
+                {employees.length === 0 ? (
+                  <option value="">No employees</option>
+                ) : (
+                  employees.map((employee) => (
+                    <option key={employee.id} value={employee.id}>
+                      {employee.name}
+                      {employee.companyId
+                        ? ` (hired to ${
+                            companies.find(
+                              (company) => company.id === employee.companyId
+                            )?.shortName || "unknown"
+                          })`
+                        : " (unassigned)"}
+                    </option>
+                  ))
+                )}
+              </select>
+              <button type="button" onClick={hireEmployeeToCompany}>
+                Hire Employee
+              </button>
+            </div>          
           </div>
           
         </div>
-      </div>
-
-      <div className="button-row">
-        <button onClick={handleSubmit}>Save Config</button>
-        <button onClick={loadSavedConfig}>Load Saved Config</button>
-        <button onClick={resetToDefaults}>Reset Defaults</button>
       </div>
     </div>
   );

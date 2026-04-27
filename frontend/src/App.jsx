@@ -152,6 +152,7 @@ plants.forEach((plant) => {
     substations,
     transformers,
     customers,
+    employees: [],
     maintenanceIssues: [
       {
         id: 1,
@@ -178,7 +179,7 @@ plants.forEach((plant) => {
 const DEFAULT_GRID = generateGridData(DEFAULT_CONFIG);
 
 function App() {
-  const [page, setPage] = useState("dashboard");
+  const [page, setPage] = useState("config");
   const [config, setConfig] = useState(() => {
     const persisted = localStorage.getItem("grid-config");
     if (persisted) {
@@ -320,11 +321,6 @@ function App() {
   }, [gridData]);
 
   useEffect(() => {
-    setGridData(generateGridData(config));
-    appendAudit("admin", "Grid data regenerated based on configuration");
-  }, [config.numberOfCompanies, config.plantsPerCompany, config.substationsPerPlant, config.transformersPerSubstation, config.customersPerPlant, config.employeesPerCompany, config.residentialRate, config.commercialRate]);
-
-  useEffect(() => {
     const initializeCompanyCount = async () => {
       try {
         const backendCount = await syncCompanyCountWithBackend();
@@ -411,7 +407,8 @@ function App() {
             setConfig={setConfig}
             defaultConfig={DEFAULT_CONFIG}
             appendAudit={appendAudit}
-            addCompanyToBackend={addCompanyToBackend}
+            gridData={gridData}
+            setGridData={setGridData}
           />
         );
         case "maintenance":
