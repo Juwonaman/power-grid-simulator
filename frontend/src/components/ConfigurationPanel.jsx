@@ -54,6 +54,7 @@ function ConfigurationPanel({
   const [employeeName, setEmployeeName] = useState("");
   const [employeeRate, setEmployeeRate] = useState("25");
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
+  const [hireTargetCompanyId, setHireTargetCompanyId] = useState("");
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -133,6 +134,22 @@ function ConfigurationPanel({
       setSelectedEmployeeId(employees[0] ? String(employees[0].id) : "");
     }
   }, [employees, selectedEmployeeId]);
+
+  useEffect(() => {
+    if (!companies.length) {
+      return;
+    }
+    const stillValid = companies.some(
+      (company) => String(company.id) === hireTargetCompanyId
+    );
+    if (!stillValid) {
+      setHireTargetCompanyId(
+        companies.some((company) => String(company.id) === selectedCompanyId)
+          ? selectedCompanyId
+          : String(companies[0].id)
+      );
+    }
+  }, [companies, selectedCompanyId, hireTargetCompanyId]);
 
   const createCompany = async () => {
     if (!companyLongName.trim() || !companyShortName.trim()) {
@@ -689,8 +706,8 @@ function ConfigurationPanel({
   };
 
   const hireEmployeeToCompany = async () => {
-    if (!selectedCompanyId) {
-      alert("Select a company first.");
+    if (!hireTargetCompanyId) {
+      alert("Choose a company to assign the employee to.");
       return;
     }
     if (!selectedEmployeeId) {
@@ -702,7 +719,7 @@ function ConfigurationPanel({
     }
 
     const selectedCompany = companies.find(
-      (company) => String(company.id) === selectedCompanyId
+      (company) => String(company.id) === hireTargetCompanyId
     );
     const employee = employees.find(
       (entry) => String(entry.id) === selectedEmployeeId
@@ -1075,7 +1092,23 @@ function ConfigurationPanel({
                 Create Employee
               </button>
 
-              <label htmlFor="employeeSelect">11) Hire Employee to selected company</label>
+              <label htmlFor="hireCompanySelect">11) Assign to company (hire)</label>
+              <select
+                id="hireCompanySelect"
+                value={hireTargetCompanyId}
+                onChange={(event) => setHireTargetCompanyId(event.target.value)}
+              >
+                {companies.length === 0 ? (
+                  <option value="">No companies</option>
+                ) : (
+                  companies.map((company) => (
+                    <option key={company.id} value={company.id}>
+                      {company.shortName} - {company.longName}
+                    </option>
+                  ))
+                )}
+              </select>
+              <label htmlFor="employeeSelect">Select employee to hire</label>
               <select
                 id="employeeSelect"
                 value={selectedEmployeeId}
