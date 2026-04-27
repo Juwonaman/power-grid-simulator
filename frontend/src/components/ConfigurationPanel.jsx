@@ -637,7 +637,7 @@ function ConfigurationPanel({
     }
   };
 
-  const createEmployee = () => {
+  const createEmployee = async () => {
     if (!employeeName.trim()) {
       alert("Enter an employee name.");
       return;
@@ -647,32 +647,57 @@ function ConfigurationPanel({
       alert("Enter a valid hourly rate.");
       return;
     }
+    if (!syncGridDataFromBackend) {
+      return;
+    }
 
-    const id = nextNumericId(employees);
-    const newEmployee = {
-      id,
-      name: employeeName.trim(),
-      hourlyRate,
-      companyId: null,
-      hiringDate: null,
-    };
+    const payload = { name: employeeName.trim(), hourlyRate };
 
-    setGridData((previous) => ({
-      ...previous,
-      employees: [...employees, newEmployee],
-    }));
-    setSelectedEmployeeId(String(id));
-    appendAudit("admin", `Created employee ${newEmployee.name}`);
-    setEmployeeName("");
+    try {
+      const response = await fetch(`${API_URL}/employees`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || `Request failed: ${response.status}`);
+      }
+
+      const responseText = await response.text();
+      let data = null;
+      if (responseText) {
+        try {
+          data = JSON.parse(responseText);
+        } catch {
+          /* sync will refresh */
+        }
+      }
+
+      await syncGridDataFromBackend();
+      if (data?.id) {
+        setSelectedEmployeeId(String(data.id));
+      }
+      appendAudit("admin", `Created employee ${employeeName.trim()} (backend)`);
+      setEmployeeName("");
+    } catch (error) {
+      alert(
+        `Could not create employee in backend. Is the server running?\n\n${error.message}`
+      );
+    }
   };
 
-  const hireEmployeeToCompany = () => {
+  const hireEmployeeToCompany = async () => {
     if (!selectedCompanyId) {
       alert("Select a company first.");
       return;
     }
     if (!selectedEmployeeId) {
       alert("Select an employee first.");
+      return;
+    }
+    if (!syncGridDataFromBackend) {
       return;
     }
 
@@ -682,24 +707,36 @@ function ConfigurationPanel({
     const employee = employees.find(
       (entry) => String(entry.id) === selectedEmployeeId
     );
+    if (!selectedCompany?.shortName || !employee?.id) {
+      alert("Could not resolve company or employee. Sync from backend and try again.");
+      return;
+    }
 
-    setGridData((previous) => ({
-      ...previous,
-      employees: previous.employees.map((entry) =>
-        String(entry.id) === selectedEmployeeId
-          ? {
-              ...entry,
-              companyId: Number(selectedCompanyId),
-              hiringDate: new Date().toISOString().slice(0, 10),
-            }
-          : entry
-      ),
-    }));
+    const hiringDate = new Date().toISOString().slice(0, 10);
 
-    appendAudit(
-      "admin",
-      `Hired ${employee?.name || "employee"} to ${selectedCompany?.shortName || "company"}`
-    );
+    try {
+      const url = `${API_URL}/power-companies/${encodeURIComponent(
+        selectedCompany.shortName
+      )}/employees/${encodeURIComponent(
+        String(employee.id)
+      )}/hire?hiringDate=${encodeURIComponent(hiringDate)}`;
+
+      const response = await fetch(url, { method: "POST" });
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || `Request failed: ${response.status}`);
+      }
+
+      await syncGridDataFromBackend();
+      appendAudit(
+        "admin",
+        `Hired ${employee.name} to ${selectedCompany.shortName} (backend)`
+      );
+    } catch (error) {
+      alert(
+        `Could not hire employee in backend.\n\n${error.message}`
+      );
+    }
   };
 
   const handleSubmit = () => {
