@@ -43,6 +43,7 @@ useEffect(() => {
     yCoordinate: Number(gopher.yCoordinate),
     destroyFrequency: Number(gopher.destroyFrequency),
     severityLevel: gopher.severityLevel,
+    creationDate: new Date().toISOString().slice(0, 10),
   };
 
   const res = await fetch(`${API_URL}/gophers`, {
@@ -54,7 +55,8 @@ useEffect(() => {
   });
 
   if (!res.ok) {
-    alert("Failed to create gopher");
+    const errorText = await res.text();
+    alert(`Failed to create gopher: ${errorText || res.statusText}`);
     return;
   }
 
@@ -85,6 +87,7 @@ useEffect(() => {
     body: JSON.stringify({
       xCoordinate: Number(nextPosition.x),
       yCoordinate: Number(nextPosition.y),
+      date: new Date().toISOString().slice(0, 10),
     }),
   });
 
@@ -104,7 +107,8 @@ useEffect(() => {
     return;
   }
 
-  const res = await fetch(`${API_URL}/gophers/${selectedGopherId}/move-random`, {
+  const date = new Date().toISOString().slice(0, 10);
+  const res = await fetch(`${API_URL}/gophers/${selectedGopherId}/move-random?date=${date}`, {
     method: "PUT",
   });
 
@@ -123,7 +127,8 @@ const runDamageSimulation = async () => {
     return;
   }
 
-  const res = await fetch(`${API_URL}/gophers/${selectedGopherId}/destroy`, {
+  const date = new Date().toISOString().slice(0, 10);
+  const res = await fetch(`${API_URL}/gophers/${selectedGopherId}/destroy?date=${date}`, {
     method: "POST",
   });
 

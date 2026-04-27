@@ -281,6 +281,21 @@ public class PowerGridController {
         return gopher;
     }
 
+    @PostMapping("/gophers/{name}/destroy")
+    public Gopher destroyWithGopher(@PathVariable String name, @RequestParam(required = false) String date) {
+        Gopher gopher = app.getGophers(name);
+
+        if (gopher == null) {
+            throw new RuntimeException("Gopher not found: " + name);
+        }
+
+        Date issueDate = (date == null || date.isBlank())
+                ? Date.from(LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant())
+                : toDate(date);
+        gopher.gopherDestroy(issueDate);
+        return gopher;
+    }
+
     @DeleteMapping("/gophers/{name}")
     public String deactivateGopher(@PathVariable String name) {
         Gopher removed = app.removeGopher(name);
