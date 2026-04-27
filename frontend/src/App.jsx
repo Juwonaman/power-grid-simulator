@@ -405,22 +405,80 @@ function App() {
         }
       }
     }
-    return { companies, plants };
+    const knownSubs = prev?.substations || [];
+    const bySubBackend = new Map(
+      knownSubs
+        .filter((s) => s.backendSubstationId)
+        .map((s) => [s.backendSubstationId, s])
+    );
+    const plantByBackend = new Map(
+      plants
+        .filter((p) => p.backendPlantId)
+        .map((p) => [p.backendPlantId, p])
+    );
+    let nextSubId =
+      knownSubs.reduce(
+        (maxValue, s) => Math.max(maxValue, Number(s.id) || 0),
+        0
+      ) + 1;
+    const substations = [];
+    for (const c of companies) {
+      const sr = await fetch(
+        `${API_URL}/power-companies/${encodeURIComponent(
+          c.shortName
+        )}/substations`
+      );
+      if (!sr.ok) {
+        continue;
+      }
+      const sList = await sr.json();
+      if (!Array.isArray(sList)) {
+        continue;
+      }
+      for (const ss of sList) {
+        const pPid = ss.powerPlantId;
+        if (!pPid) {
+          continue;
+        }
+        const plant = plantByBackend.get(pPid);
+        if (!plant) {
+          continue;
+        }
+        const ex = bySubBackend.get(ss.id);
+        const { x, y } = getPlantXY(ss);
+        substations.push({
+          id: ex?.id ?? nextSubId,
+          sourcePlantId: plant.id,
+          name:
+            ex?.name ||
+            `Substation ${String(ss.id || "")
+              .replace(/-/g, "")
+              .slice(0, 8)}`,
+          x,
+          y,
+          health: ex?.health ?? 100,
+          backendSubstationId: ss.id,
+        });
+        if (!ex) {
+          nextSubId += 1;
+        }
+      }
+    }
+    return { companies, plants, substations };
   };
 
   const syncGridDataFromBackend = async () => {
     const prev = gridDataRef.current;
     try {
-      const { companies, plants } = await buildGridCompaniesAndPlantsFromBackend(
-        prev
-      );
-      setGridData((p) => ({ ...p, companies, plants }));
+      const { companies, plants, substations } =
+        await buildGridCompaniesAndPlantsFromBackend(prev);
+      setGridData((p) => ({ ...p, companies, plants, substations }));
       setConfig((c) => ({
         ...c,
         numberOfCompanies: companies.length,
       }));
-      appendAudit("admin", "Synced companies and power plants from backend");
-      return { companies, plants };
+      appendAudit("admin", "Synced companies, power plants, and substations from backend");
+      return { companies, plants, substations };
     } catch (error) {
       appendAudit("admin", `Backend sync failed: ${error.message}`);
       throw error;

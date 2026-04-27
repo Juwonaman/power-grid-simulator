@@ -21,6 +21,11 @@ const DEFAULT_PLANT_BUILD = {
   powerProductionCost: 0.12,
 };
 
+const DEFAULT_SUBSTATION_BUILD = {
+  initialBuildingCost: 500_000,
+  recurringMaintenanceCost: 0.1,
+};
+
 function ConfigurationPanel({
   config,
   setConfig,
@@ -271,7 +276,7 @@ function ConfigurationPanel({
     }
   };
 
-  const createSubstation = () => {
+  const createSubstation = async () => {
     if (!selectedPlantId) {
       alert("Select a plant first.");
       return;
@@ -280,25 +285,106 @@ function ConfigurationPanel({
       alert("Enter a substation name.");
       return;
     }
+    if (!syncGridDataFromBackend) {
+      return;
+    }
 
-    const plant = plants.find((entry) => String(entry.id) === selectedPlantId);
-    const id = nextNumericId(substations);
-    const newSubstation = {
-      id,
-      sourcePlantId: Number(selectedPlantId),
-      name: substationName.trim(),
-      x: (plant?.x ?? 0) + Math.round(Math.random() * 10),
-      y: (plant?.y ?? 0) + Math.round(Math.random() * 10),
-      health: 100,
+    const company = companies.find(
+      (c) => String(c.id) === selectedCompanyId
+    );
+    const plant = plants.find(
+      (entry) => String(entry.id) === selectedPlantId
+    );
+    if (!company?.shortName || !plant?.backendPlantId) {
+      alert(
+        "Select a company and plant that exist on the backend (synced from the server) before creating a substation."
+      );
+      return;
+    }
+
+    const xCoordinate = Math.round(plant.x ?? 0) + (Math.floor(Math.random() * 6) + 1);
+    const yCoordinate = Math.round(plant.y ?? 0) + (Math.floor(Math.random() * 6) + 1);
+    const payload = {
+      initialBuildingCost: DEFAULT_SUBSTATION_BUILD.initialBuildingCost,
+      xCoordinate,
+      yCoordinate,
+      recurringMaintenanceCost: DEFAULT_SUBSTATION_BUILD.recurringMaintenanceCost,
     };
 
-    setGridData((previous) => ({
-      ...previous,
-      substations: [...previous.substations, newSubstation],
-    }));
-    setSelectedSubstationId(String(id));
-    appendAudit("admin", `Created substation ${newSubstation.name}`);
-    setSubstationName("");
+    try {
+      const response = await fetch(
+        `${API_URL}/power-companies/${encodeURIComponent(
+          company.shortName
+        )}/power-plants/${encodeURIComponent(
+          plant.backendPlantId
+        )}/substations`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || `Request failed: ${response.status}`);
+      }
+
+      const responseText = await response.text();
+      let created = null;
+      if (responseText) {
+        try {
+          created = JSON.parse(responseText);
+        } catch {
+          /* invalid JSON; still sync from GET */
+        }
+      }
+      const backendSubId = created?.id ?? null;
+
+      const { substations: synced } = await syncGridDataFromBackend();
+      const withName = backendSubId
+        ? synced.map((s) =>
+            s.backendSubstationId === backendSubId
+              ? { ...s, name: substationName.trim() }
+              : s
+          )
+        : (() => {
+            const forPlant = synced.filter(
+              (s) => s.sourcePlantId === Number(selectedPlantId)
+            );
+            const latest = forPlant[forPlant.length - 1];
+            if (!latest) {
+              return synced;
+            }
+            return synced.map((s) =>
+              s.id === latest.id
+                ? { ...s, name: substationName.trim() }
+                : s
+            );
+          })();
+
+      setGridData((prev) => ({ ...prev, substations: withName }));
+
+      const row = backendSubId
+        ? withName.find((s) => s.backendSubstationId === backendSubId)
+        : withName.find(
+            (s) =>
+              s.name === substationName.trim() &&
+              s.sourcePlantId === Number(selectedPlantId)
+          );
+      if (row) {
+        setSelectedSubstationId(String(row.id));
+      }
+      appendAudit(
+        "admin",
+        `Created substation for plant ${plant.name || plant.backendPlantId} (backend)`
+      );
+      setSubstationName("");
+    } catch (error) {
+      alert(
+        `Could not create substation in backend. Is the server running?\n\n${error.message}`
+      );
+    }
   };
 
   const createTransformer = () => {

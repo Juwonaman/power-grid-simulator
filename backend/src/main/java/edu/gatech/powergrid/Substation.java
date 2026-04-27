@@ -91,4 +91,12 @@ public class Substation extends Facility {
     public PowerPlant getPowerPlant() {
         return powerPlant;
     }
+
+    /**
+     * Exposed for REST JSON so clients can associate this substation with a power plant
+     * without serializing the full {@link #getPowerPlant()} graph.
+     */
+    public String getPowerPlantId() {
+        return powerPlant.getId();
+    }
 }
