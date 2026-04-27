@@ -72,6 +72,7 @@ public class Transformer extends Facility {
         this.recurringMaintenanceCost = recurringMaintenanceCost;
     }
 
+    @JsonIgnore
     public HashMap<String, Customer> getCustomers() {
         return customers;
     }
@@ -83,5 +84,13 @@ public class Transformer extends Facility {
     @JsonIgnore
     public Substation getSubstation() {
         return substation;
+    }
+
+    /**
+     * Exposed for REST JSON so clients can tie this transformer to a substation
+     * without serializing {@link #getSubstation()}.
+     */
+    public String getSubstationId() {
+        return substation.getId();
     }
 }

@@ -26,6 +26,11 @@ const DEFAULT_SUBSTATION_BUILD = {
   recurringMaintenanceCost: 0.1,
 };
 
+const DEFAULT_TRANSFORMER_BUILD = {
+  initialBuildingCost: 250_000,
+  recurringMaintenanceCost: 0.08,
+};
+
 function ConfigurationPanel({
   config,
   setConfig,
@@ -387,7 +392,7 @@ function ConfigurationPanel({
     }
   };
 
-  const createTransformer = () => {
+  const createTransformer = async () => {
     if (!selectedSubstationId) {
       alert("Select a substation first.");
       return;
@@ -396,27 +401,115 @@ function ConfigurationPanel({
       alert("Enter a transformer name.");
       return;
     }
+    if (!syncGridDataFromBackend) {
+      return;
+    }
 
+    const company = companies.find(
+      (c) => String(c.id) === selectedCompanyId
+    );
     const substation = substations.find(
       (entry) => String(entry.id) === selectedSubstationId
     );
-    const id = nextNumericId(transformers);
-    const newTransformer = {
-      id,
-      sourceSubstationId: Number(selectedSubstationId),
-      name: transformerName.trim(),
-      x: (substation?.x ?? 0) + Math.round(Math.random() * 5),
-      y: (substation?.y ?? 0) + Math.round(Math.random() * 5),
-      health: 100,
+    const plant = plants.find((p) => p.id === substation?.sourcePlantId);
+    if (
+      !company?.shortName ||
+      !plant?.backendPlantId ||
+      !substation?.backendSubstationId
+    ) {
+      alert(
+        "Select a company, plant, and substation that exist on the backend (synced from the server) before creating a transformer."
+      );
+      return;
+    }
+
+    const xCoordinate =
+      Math.round(substation.x ?? 0) + (Math.floor(Math.random() * 4) + 1);
+    const yCoordinate =
+      Math.round(substation.y ?? 0) + (Math.floor(Math.random() * 4) + 1);
+    const payload = {
+      initialBuildingCost: DEFAULT_TRANSFORMER_BUILD.initialBuildingCost,
+      xCoordinate,
+      yCoordinate,
+      recurringMaintenanceCost: DEFAULT_TRANSFORMER_BUILD.recurringMaintenanceCost,
     };
 
-    setGridData((previous) => ({
-      ...previous,
-      transformers: [...previous.transformers, newTransformer],
-    }));
-    setSelectedTransformerId(String(id));
-    appendAudit("admin", `Created transformer ${newTransformer.name}`);
-    setTransformerName("");
+    try {
+      const response = await fetch(
+        `${API_URL}/power-companies/${encodeURIComponent(
+          company.shortName
+        )}/power-plants/${encodeURIComponent(
+          plant.backendPlantId
+        )}/substations/${encodeURIComponent(
+          substation.backendSubstationId
+        )}/transformers`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || `Request failed: ${response.status}`);
+      }
+
+      const responseText = await response.text();
+      let created = null;
+      if (responseText) {
+        try {
+          created = JSON.parse(responseText);
+        } catch {
+          /* invalid JSON; still sync from GET */
+        }
+      }
+      const backendTfId = created?.id ?? null;
+
+      const { transformers: synced } = await syncGridDataFromBackend();
+      const withName = backendTfId
+        ? synced.map((t) =>
+            t.backendTransformerId === backendTfId
+              ? { ...t, name: transformerName.trim() }
+              : t
+          )
+        : (() => {
+            const forSub = synced.filter(
+              (t) => t.sourceSubstationId === Number(selectedSubstationId)
+            );
+            const latest = forSub[forSub.length - 1];
+            if (!latest) {
+              return synced;
+            }
+            return synced.map((t) =>
+              t.id === latest.id
+                ? { ...t, name: transformerName.trim() }
+                : t
+            );
+          })();
+
+      setGridData((prev) => ({ ...prev, transformers: withName }));
+
+      const row = backendTfId
+        ? withName.find((t) => t.backendTransformerId === backendTfId)
+        : withName.find(
+            (t) =>
+              t.name === transformerName.trim() &&
+              t.sourceSubstationId === Number(selectedSubstationId)
+          );
+      if (row) {
+        setSelectedTransformerId(String(row.id));
+      }
+      appendAudit(
+        "admin",
+        `Created transformer for substation ${substation.name || substation.backendSubstationId} (backend)`
+      );
+      setTransformerName("");
+    } catch (error) {
+      alert(
+        `Could not create transformer in backend. Is the server running?\n\n${error.message}`
+      );
+    }
   };
 
   const createCustomer = () => {

@@ -464,21 +464,83 @@ function App() {
         }
       }
     }
-    return { companies, plants, substations };
+    const knownTfs = prev?.transformers || [];
+    const byTfBackend = new Map(
+      knownTfs
+        .filter((t) => t.backendTransformerId)
+        .map((t) => [t.backendTransformerId, t])
+    );
+    const subByBackend = new Map(
+      substations
+        .filter((s) => s.backendSubstationId)
+        .map((s) => [s.backendSubstationId, s])
+    );
+    let nextTId =
+      knownTfs.reduce(
+        (maxValue, t) => Math.max(maxValue, Number(t.id) || 0),
+        0
+      ) + 1;
+    const transformers = [];
+    for (const c of companies) {
+      const tr = await fetch(
+        `${API_URL}/power-companies/${encodeURIComponent(
+          c.shortName
+        )}/transformers`
+      );
+      if (!tr.ok) {
+        continue;
+      }
+      const tList = await tr.json();
+      if (!Array.isArray(tList)) {
+        continue;
+      }
+      for (const tt of tList) {
+        const sSid = tt.substationId;
+        if (!sSid) {
+          continue;
+        }
+        const sub = subByBackend.get(sSid);
+        if (!sub) {
+          continue;
+        }
+        const ex = byTfBackend.get(tt.id);
+        const { x, y } = getPlantXY(tt);
+        transformers.push({
+          id: ex?.id ?? nextTId,
+          sourceSubstationId: sub.id,
+          name:
+            ex?.name ||
+            `Transformer ${String(tt.id || "")
+              .replace(/-/g, "")
+              .slice(0, 8)}`,
+          x,
+          y,
+          health: ex?.health ?? 100,
+          backendTransformerId: tt.id,
+        });
+        if (!ex) {
+          nextTId += 1;
+        }
+      }
+    }
+    return { companies, plants, substations, transformers };
   };
 
   const syncGridDataFromBackend = async () => {
     const prev = gridDataRef.current;
     try {
-      const { companies, plants, substations } =
+      const { companies, plants, substations, transformers } =
         await buildGridCompaniesAndPlantsFromBackend(prev);
-      setGridData((p) => ({ ...p, companies, plants, substations }));
+      setGridData((p) => ({ ...p, companies, plants, substations, transformers }));
       setConfig((c) => ({
         ...c,
         numberOfCompanies: companies.length,
       }));
-      appendAudit("admin", "Synced companies, power plants, and substations from backend");
-      return { companies, plants, substations };
+      appendAudit(
+        "admin",
+        "Synced companies, power plants, substations, and transformers from backend"
+      );
+      return { companies, plants, substations, transformers };
     } catch (error) {
       appendAudit("admin", `Backend sync failed: ${error.message}`);
       throw error;
