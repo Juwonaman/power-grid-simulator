@@ -72,8 +72,7 @@ public class MaintenanceIssue {
 
     public Money getAmountDue() {
         if (amountDue == null || getEmployee() == null){
-            auditLog.record("ERROR", "MaintenanceIssue", this.id, "Cannot calculate amount due until an employee is assigned", this.facility.getPowerCompany().getShortName());
-            throw new RuntimeException("Cannot calculate amount due until an Employee is assigned");
+            return null;
         }
         return amountDue;
     }

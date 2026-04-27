@@ -4,7 +4,6 @@ import Dashboard from "./components/Dashboard";
 import ConfigurationPanel from "./components/ConfigurationPanel";
 import GopherControl from "./components/GopherControl";
 import AuditLog from "./components/AuditLog";
-import MaintenanceIssues from "./components/MaintenanceIssues";
 import "./App.css";
 
 const API_URL = "http://localhost:8080/api";
@@ -796,31 +795,19 @@ function App() {
             syncGridDataFromBackend={syncGridDataFromBackend}
           />
         );
-        case "maintenance":
-        return (
-          <MaintenanceIssues
-  issues={gridData.maintenanceIssues}
-  allFacilities={[
-    ...gridData.plants.map((plant) => ({ ...plant, type: "Plant" })),
-    ...gridData.substations.map((substation) => ({ ...substation, type: "Substation" })),
-    ...gridData.transformers.map((transformer) => ({ ...transformer, type: "Transformer" })),
-  ]}
-  gridData={gridData}
-  appendAudit={appendAudit}
-/>
-        );
       case "gophers":
+      case "maintenance":
         return (
           <GopherControl
             config={config}
             gophers={gophers}
             setGophers={setGophers}
-            moveGopher={moveGopher}
             facilityHealth={[
               ...gridData.plants.map((p) => ({ ...p, type: "Plant" })),
               ...gridData.substations.map((s) => ({ ...s, type: "Substation" })),
               ...gridData.transformers.map((t) => ({ ...t, type: "Transformer" })),
             ]}
+            gridData={gridData}
             appendAudit={appendAudit}
           />
         );
