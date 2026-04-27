@@ -22,7 +22,6 @@ function Dashboard({
   gridData,
   appendAudit,
   triggerDamageSimulation,
-  checkandresolveissue,
 }) {
   const [selectedCompanyId, setSelectedCompanyId] = useState(
     gridData.companies[0] ? String(gridData.companies[0].id) : ""
@@ -411,9 +410,6 @@ function Dashboard({
               Run Damage Simulation
             </button>
 
-        <button onClick={checkandresolveissue} className="checkandresolve-button">
-          Check/Resolve Issues
-        </button>
       <button onClick={handleRunBillingCycle} className="billing-button">
           Run Billing Cycle
         </button>
@@ -439,8 +435,7 @@ function Dashboard({
               <div>
                 <h4>{selectedPlant.name}</h4>
                 <p>
-                  Health: {selectedPlant.health}%{" "}
-                  {getHealthStatus(selectedPlant.health)}
+                  Status: {getHealthStatus(selectedPlant.health)}
                 </p>
                 <p>Substations: {selectedSubstations.length}</p>
                 <p>Transformers: {selectedPlantTransformers.length}</p>
@@ -477,8 +472,7 @@ function Dashboard({
                 {selectedSubstation && (
                   <div>
                     <p>
-                      <strong>{selectedSubstation.name}</strong> -{" "}
-                      {selectedSubstation.health}%{" "}
+                      <strong>{selectedSubstation.name}</strong> - Status:{" "}
                       {getHealthStatus(selectedSubstation.health)}
                     </p>
 
@@ -501,8 +495,7 @@ function Dashboard({
                     {selectedTransformer ? (
                       <div className="tree">
                         <p>
-                          <strong>{selectedTransformer.name}</strong> -{" "}
-                          {selectedTransformer.health}%{" "}
+                          <strong>{selectedTransformer.name}</strong> - Status:{" "}
                           {getHealthStatus(selectedTransformer.health)}
                         </p>
 

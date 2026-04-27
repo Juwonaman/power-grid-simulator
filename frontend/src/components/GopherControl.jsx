@@ -96,6 +96,53 @@ function GopherControl({
     );
   }, [gridData?.employees, selectedCompany]);
 
+  const damagedFacilitiesFromIssues = useMemo(() => {
+    const unresolved = (maintenanceIssues || []).filter(
+      (issue) => issue?.issueResolved === false
+    );
+    if (unresolved.length === 0) {
+      return [];
+    }
+
+    const facilityByBackendId = new Map();
+    (gridData?.plants || []).forEach((facility) => {
+      if (facility.backendPlantId) {
+        facilityByBackendId.set(String(facility.backendPlantId), {
+          ...facility,
+          type: "Plant",
+        });
+      }
+    });
+    (gridData?.substations || []).forEach((facility) => {
+      if (facility.backendSubstationId) {
+        facilityByBackendId.set(String(facility.backendSubstationId), {
+          ...facility,
+          type: "Substation",
+        });
+      }
+    });
+    (gridData?.transformers || []).forEach((facility) => {
+      if (facility.backendTransformerId) {
+        facilityByBackendId.set(String(facility.backendTransformerId), {
+          ...facility,
+          type: "Transformer",
+        });
+      }
+    });
+
+    return unresolved.map((issue) => {
+      const backendFacilityId = String(issue?.facility?.id || "");
+      const resolvedFacility = facilityByBackendId.get(backendFacilityId);
+      return {
+        id: issue?.id || backendFacilityId,
+        name: resolvedFacility?.name || backendFacilityId || "Unknown",
+        type: resolvedFacility?.type || "Facility",
+        severityLevel: issue?.severityLevel || "UNKNOWN",
+        issueResolved: Boolean(issue?.issueResolved),
+      };
+    });
+  }, [maintenanceIssues, gridData?.plants, gridData?.substations, gridData?.transformers]);
+
   const facilityLabelByBackendId = useMemo(() => {
     const map = new Map();
     companyFacilities.forEach((facility) => {
@@ -587,48 +634,6 @@ function GopherControl({
         </table>
       </div>
 
-      <div className="damage-outcomes-section">
-        <h3>Damage Outcomes</h3>
-        <div className="damage-config">
-          <p>Proximity threshold: <strong>{config.gopherDamageProximity}</strong> | Damage driven by gopher severity level.</p>
-        </div>
-
-        <h4>Gopher Damage Snapshot</h4>
-        {facilityHealth.filter(f => f.health < 100).length === 0 ? (
-          <p>No facilities damaged yet. Run simulation above.</p>
-        ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Facility</th>
-                <th>Type</th>
-                <th>Health</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {facilityHealth
-                .filter(f => f.health < 100)
-                .map((facility) => {
-                  const getHealthStatus = (health) => {
-                    if (health === 100) return "Healthy";
-                    if (health >= 70) return "Degraded";
-                    if (health > 0) return "Damaged";
-                    return "Failed";
-                  };
-                  return (
-                    <tr key={`${facility.name}-${facility.id}`}>
-                      <td>{facility.name}</td>
-                      <td>{facility.type}</td>
-                      <td>{facility.health}%</td>
-                      <td>{getHealthStatus(facility.health)}</td>
-                    </tr>
-                  );
-                })}
-            </tbody>
-          </table>
-        )}
-      </div>
     </div>
   );
 }
