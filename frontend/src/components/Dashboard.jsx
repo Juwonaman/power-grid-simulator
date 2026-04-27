@@ -16,8 +16,14 @@ const parseMoneyValue = (value) => {
   return 0;
 };
 
-function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimulation,checkandresolveissue,
- }) {
+function Dashboard({
+  config,
+  gophers,
+  gridData,
+  appendAudit,
+  triggerDamageSimulation,
+  checkandresolveissue,
+}) {
   const [selectedCompanyId, setSelectedCompanyId] = useState(
     gridData.companies[0] ? String(gridData.companies[0].id) : ""
   );
@@ -222,9 +228,6 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
     (company) => String(company.id) === selectedFacilitiesCompanyId
   );
 
-  const companyBillingCycle =
-    gridData.billingCycles[gridData.billingCycles.length - 1];
-
   // Calculate financials for selected financials company
   const financialsCompanyCustomers = gridData.customers.filter((customer) => {
     const transformer = gridData.transformers.find(
@@ -296,6 +299,32 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
     ...gridData.transformers,
   ].filter((facility) => facility.health === 0);
 
+  const nearbyFacilitiesByGopher = useMemo(() => {
+    const facilities = [
+      ...gridData.plants.map((entry) => ({ ...entry, type: "Plant" })),
+      ...gridData.substations.map((entry) => ({ ...entry, type: "Substation" })),
+      ...gridData.transformers.map((entry) => ({ ...entry, type: "Transformer" })),
+    ];
+    const distanceLimit = Number(config.gopherDamageProximity) || 0;
+
+    return gophers.map((gopher) => {
+      const nearby = facilities.filter((facility) => {
+        const distance = Math.hypot(
+          Number(facility.x) - Number(gopher.xCoordinate),
+          Number(facility.y) - Number(gopher.yCoordinate)
+        );
+        return distance <= distanceLimit;
+      });
+      return { gopher, nearby };
+    });
+  }, [
+    gophers,
+    gridData.plants,
+    gridData.substations,
+    gridData.transformers,
+    config.gopherDamageProximity,
+  ]);
+
   const allFacilities = [
     ...gridData.plants.map((entry) => ({ ...entry, type: "Plant" })),
     ...gridData.substations.map((entry) => ({ ...entry, type: "Substation" })),
@@ -337,7 +366,7 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
             {openMaintenanceIssueCount}
           </p>
           <p>Failed facilities: {failedFacilities.length}</p>
-          <p>Max damage range: {config.maxDamageRange}</p>
+          <p>Gopher damage proximity: {config.gopherDamageProximity}</p>
         </div>
 
         <div className="card">
@@ -370,7 +399,17 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
           </option>
         ))}
       </select>
-            <button onClick={triggerDamageSimulation}>Run Damage Simulation</button>
+            <button
+              onClick={async () => {
+                try {
+                  await triggerDamageSimulation?.();
+                } catch (error) {
+                  alert(`Could not run backend damage simulation.\n\n${error.message}`);
+                }
+              }}
+            >
+              Run Damage Simulation
+            </button>
 
         <button onClick={checkandresolveissue} className="checkandresolve-button">
           Check/Resolve Issues
@@ -496,20 +535,22 @@ function Dashboard({ config, gophers, gridData, appendAudit,   triggerDamageSimu
           <div className="card">
             <h3>Damage & Impact Status</h3>
             <p><strong>Active Gophers:</strong> {gophers.length}</p>
-            <p><strong>Open Issues:</strong> {openMaintenanceIssueCount}</p>
-            <p><strong>Failed Facilities:</strong> {failedFacilities.length}</p>
-            <p><strong>Max Damage Range:</strong> {config.maxDamageRange}</p>
-            
-            <h4>Current Billing Cycle</h4>
-            {companyBillingCycle ? (
-              <div>
-                <p><strong>Period:</strong> {companyBillingCycle.startDate} to {companyBillingCycle.endDate}</p>
-                {/* <p><strong>Total Revenue:</strong> ${companyBillingCycle.totalRevenue.toFixed(2)}</p> */}
-                {/* <p><strong>Maintenance Cost:</strong> ${companyBillingCycle.totalMaintenanceCost.toFixed(2)}</p> */}
-                {/* <p><strong>Generation Cost:</strong> ${companyBillingCycle.totalGenerationCost.toFixed(2)}</p> */}
-              </div>
+            <h4>Nearby Facilities By Gopher</h4>
+            {nearbyFacilitiesByGopher.length === 0 ? (
+              <p>No active gophers.</p>
             ) : (
-              <p>No billing cycle available.</p>
+              <ul>
+                {nearbyFacilitiesByGopher.map(({ gopher, nearby }) => (
+                  <li key={gopher.name}>
+                    <strong>{gopher.name}</strong> ({gopher.severityLevel}) near{" "}
+                    {nearby.length === 0
+                      ? "no facilities"
+                      : nearby
+                          .map((facility) => `${facility.type}: ${facility.name}`)
+                          .join(", ")}
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         </div>

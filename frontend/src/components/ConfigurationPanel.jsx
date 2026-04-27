@@ -1037,15 +1037,8 @@ function ConfigurationPanel({
     const normalizedConfig = {
       width: Number(config.width),
       height: Number(config.height),
-      maxDamageRange: Number(config.maxDamageRange),
-      gopherDamageLikelihood: Number(config.gopherDamageLikelihood),
       gopherDamageProximity: Number(config.gopherDamageProximity),
-      maxPlantConnections: Number(
-        config.maxPowerplantConnections ?? config.maxPlantConnections
-      ),
-      maxPowerplantConnections: Number(
-        config.maxPowerplantConnections ?? config.maxPlantConnections
-      ),
+      maxPowerplantConnections: Number(config.maxPowerplantConnections),
       maxSubstationConnections: Number(config.maxSubstationConnections),
       maxTransformerConnections: Number(config.maxTransformerConnections),
       maxDistance: Number(config.maxDistance),
@@ -1138,29 +1131,6 @@ function ConfigurationPanel({
                 onChange={handleChange}
               />
 
-              <label htmlFor="maxDamageRange">Max Damage Range: {config.maxDamageRange}</label>
-              <input
-                id="maxDamageRange"
-                name="maxDamageRange"
-                type="number"
-                value={config.maxDamageRange}
-                onChange={handleChange}
-              />
-
-<label htmlFor="gopherDamageLikelihood">
-  Gopher Damage Likelihood: {Number(config.gopherDamageLikelihood || 0).toFixed(2)}
-</label>
-              <input
-                id="gopherDamageLikelihood"
-                name="gopherDamageLikelihood"
-                type="number"
-                step="0.01"
-                min="0"
-                max="1"
-                value={config.gopherDamageLikelihood}
-                onChange={handleChange}
-              />
-
               <label htmlFor="gopherDamageProximity">
                 Gopher Damage Proximity: {config.gopherDamageProximity}
               </label>
@@ -1181,13 +1151,13 @@ function ConfigurationPanel({
             <div className="form-grid">
               <label htmlFor="maxPowerplantConnections">
                 Max PowerPlant Connections:{" "}
-                {config.maxPowerplantConnections ?? config.maxPlantConnections}
+                {config.maxPowerplantConnections}
               </label>
               <input
                 id="maxPowerplantConnections"
                 name="maxPowerplantConnections"
                 type="number"
-                value={config.maxPowerplantConnections ?? config.maxPlantConnections}
+                value={config.maxPowerplantConnections}
                 onChange={handleChange}
               />
 

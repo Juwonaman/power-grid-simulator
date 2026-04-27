@@ -252,7 +252,7 @@ function GopherControl({
       facility.x - gopher.xCoordinate,
       facility.y - gopher.yCoordinate
     );
-    return distance <= Number(config.maxDamageRange);
+    return distance <= Number(config.gopherDamageProximity);
   });
 
   const createMaintenanceIssue = async () => {
@@ -590,7 +590,7 @@ function GopherControl({
       <div className="damage-outcomes-section">
         <h3>Damage Outcomes</h3>
         <div className="damage-config">
-          <p>Proximity threshold: <strong>{config.maxDamageRange}</strong> | Damage driven by gopher severity level.</p>
+          <p>Proximity threshold: <strong>{config.gopherDamageProximity}</strong> | Damage driven by gopher severity level.</p>
         </div>
 
         <h4>Gopher Damage Snapshot</h4>

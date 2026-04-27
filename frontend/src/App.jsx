@@ -39,12 +39,9 @@ const DEFAULT_CONFIG = {
   height: 100,
 
   // Damage / Gopher Settings
-  maxDamageRange: 25,
-  gopherDamageLikelihood: 0.25,
   gopherDamageProximity: 100,
   
   // Connection Limits
-  maxPlantConnections: 5,
   maxPowerplantConnections: 20,
   maxSubstationConnections: 10,
   maxTransformerConnections: 5,
@@ -292,6 +289,7 @@ function App() {
       },
     ];
   });
+  const [lastDamageRunImpacts, setLastDamageRunImpacts] = useState([]);
 
   const appendAudit = (role, action) => {
     setAuditLogs((prevLogs) => [
@@ -720,62 +718,136 @@ function App() {
     appendAudit("operator", `Moved gopher #${gopherId} to (${x}, ${y})`);
   };
 
-  const triggerDamageSimulation = () => {
-    const facilities = [
-      ...gridData.plants.map((item) => ({ ...item, entityType: "Plant" })),
-      ...gridData.substations.map((item) => ({ ...item, entityType: "Substation" })),
-      ...gridData.transformers.map((item) => ({ ...item, entityType: "Transformer" })),
-    ];
-
-    const severityDamage = {
-      LOW: 8,
-      MEDIUM: 12,
-      HIGH: 18,
-      CRUCIAL: 25,
-    };
-
-    let newIssues = [];
-    const degrade = (items, type) =>
-      items.map((item) => {
-        const impactedBy = gophers.filter((gopher) => {
-          const distance = Math.hypot(item.x - gopher.x, item.y - gopher.y);
-          return distance <= Number(config.maxDamageRange);
-        });
-
-        if (impactedBy.length === 0) {
-          return item;
+  const fetchMaintenanceIssueSnapshot = async (companies) => {
+    const issueLists = await Promise.all(
+      companies.map(async (company) => {
+        if (!company?.shortName) {
+          return [];
         }
-
-        const drop = Math.min(
-          100,
-          impactedBy.reduce((sum, gopher) => {
-            const level = String(gopher.severityLevel || "MEDIUM").toUpperCase();
-            return sum + (severityDamage[level] ?? severityDamage.MEDIUM);
-          }, 0)
+        const response = await fetch(
+          `${API_URL}/power-companies/${encodeURIComponent(
+            company.shortName
+          )}/maintenance-issues`
         );
-        const nextHealth = Math.max(0, item.health - drop);
-        if (nextHealth <= 60 && item.health > 60) {
-          newIssues.push({
-            id: gridData.maintenanceIssues.length + newIssues.length + 1,
-            entityType: type,
-            entityId: item.id,
-            severity: nextHealth <= 30 ? "high" : "medium",
-            status: "open",
-            description: `Damage detected near ${type} ${item.id}`,
-          });
+        if (!response.ok) {
+          return [];
         }
+        const issues = await response.json();
+        return (Array.isArray(issues) ? issues : []).map((issue) => ({
+          companyShortName: company.shortName,
+          companyLongName: company.longName,
+          issue,
+        }));
+      })
+    );
+    return issueLists.flat();
+  };
 
-        return { ...item, health: nextHealth };
-      });
+  const triggerDamageSimulation = async () => {
+    if (!gophers.length) {
+      alert("No active gophers to run simulation.");
+      return;
+    }
 
-    setGridData((previous) => ({
-      ...previous,
-      plants: degrade(previous.plants, "Plant"),
-      substations: degrade(previous.substations, "Substation"),
-      transformers: degrade(previous.transformers, "Transformer"),
-      maintenanceIssues: [...previous.maintenanceIssues, ...newIssues],
-    }));
-    appendAudit("operator", `Ran gopher damage simulation across ${facilities.length} facilities`);
+    const companies = gridDataRef.current.companies || [];
+    const beforeSnapshot = await fetchMaintenanceIssueSnapshot(companies);
+    const beforeIds = new Set(
+      beforeSnapshot.map(
+        (entry) => `${entry.companyShortName}::${String(entry.issue?.id)}`
+      )
+    );
+
+    const date = new Date().toISOString().slice(0, 10);
+    for (const gopher of gophers) {
+      const response = await fetch(
+        `${API_URL}/gophers/${encodeURIComponent(gopher.name)}/destroy?date=${encodeURIComponent(
+          date
+        )}`,
+        { method: "POST" }
+      );
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(
+          errorText || `Failed to run damage simulation for gopher ${gopher.name}`
+        );
+      }
+    }
+
+    await syncGridDataFromBackend();
+
+    const latestGrid = gridDataRef.current;
+    const afterSnapshot = await fetchMaintenanceIssueSnapshot(companies);
+    const newIssues = afterSnapshot.filter((entry) => {
+      const key = `${entry.companyShortName}::${String(entry.issue?.id)}`;
+      return !beforeIds.has(key);
+    });
+
+    const allPlants = latestGrid.plants || [];
+    const allSubstations = latestGrid.substations || [];
+    const allTransformers = latestGrid.transformers || [];
+    const plantByBackendId = new Map(
+      allPlants
+        .filter((plant) => plant.backendPlantId)
+        .map((plant) => [String(plant.backendPlantId), plant])
+    );
+    const substationByBackendId = new Map(
+      allSubstations
+        .filter((substation) => substation.backendSubstationId)
+        .map((substation) => [String(substation.backendSubstationId), substation])
+    );
+    const transformerByBackendId = new Map(
+      allTransformers
+        .filter((transformer) => transformer.backendTransformerId)
+        .map((transformer) => [String(transformer.backendTransformerId), transformer])
+    );
+
+    const impacts = newIssues.map((entry) => {
+      const facilityId = String(entry.issue?.facility?.id || "");
+      const plant = plantByBackendId.get(facilityId);
+      const substation = substationByBackendId.get(facilityId);
+      const transformer = transformerByBackendId.get(facilityId);
+
+      let facilityType = "Facility";
+      let facilityName = facilityId || "Unknown";
+      let plantName = "Unknown";
+
+      if (plant) {
+        facilityType = "Plant";
+        facilityName = plant.name;
+        plantName = plant.name;
+      } else if (substation) {
+        facilityType = "Substation";
+        facilityName = substation.name;
+        const parentPlant = allPlants.find((p) => p.id === substation.sourcePlantId);
+        plantName = parentPlant?.name || "Unknown";
+      } else if (transformer) {
+        facilityType = "Transformer";
+        facilityName = transformer.name;
+        const parentSubstation = allSubstations.find(
+          (s) => s.id === transformer.sourceSubstationId
+        );
+        const parentPlant = allPlants.find(
+          (p) => p.id === parentSubstation?.sourcePlantId
+        );
+        plantName = parentPlant?.name || "Unknown";
+      }
+
+      return {
+        id: entry.issue?.id,
+        companyShortName: entry.companyShortName,
+        companyLongName: entry.companyLongName,
+        facilityType,
+        facilityName,
+        plantName,
+        severityLevel: entry.issue?.severityLevel || "UNKNOWN",
+      };
+    });
+
+    setLastDamageRunImpacts(impacts);
+    appendAudit(
+      "operator",
+      `Ran backend gopher damage simulation. New issues created: ${impacts.length}`
+    );
   };
 
   const buildStartSimulationPayload = (currentConfig) => ({
@@ -801,9 +873,7 @@ function App() {
     maxPoplToSubDistance: Number(currentConfig.maxPoplToSubDistance),
     maxSubToTranDistance: Number(currentConfig.maxSubToTranDistance),
     maxTranToCustDistance: Number(currentConfig.maxTranToCustDistance),
-    maxPowerplantConnections: Number(
-      currentConfig.maxPowerplantConnections ?? currentConfig.maxPlantConnections
-    ),
+    maxPowerplantConnections: Number(currentConfig.maxPowerplantConnections),
     maxSubstationConnections: Number(currentConfig.maxSubstationConnections),
     maxTransformerConnections: Number(currentConfig.maxTransformerConnections),
   });
@@ -870,7 +940,16 @@ function App() {
       case "audit":
         return <AuditLog logs={auditLogs} currentRole={currentRole} setCurrentRole={setCurrentRole} />;
       default:
-        return <Dashboard config={config} gophers={gophers} gridData={gridData} appendAudit={appendAudit} />;
+        return (
+          <Dashboard
+            config={config}
+            gophers={gophers}
+            gridData={gridData}
+            appendAudit={appendAudit}
+            triggerDamageSimulation={triggerDamageSimulation}
+            lastDamageRunImpacts={lastDamageRunImpacts}
+          />
+        );
     }
   };
 
