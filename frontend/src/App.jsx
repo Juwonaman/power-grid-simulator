@@ -270,7 +270,6 @@ function App() {
     }
     return [];
   });
-  const [currentRole, setCurrentRole] = useState("admin");
   const [auditLogs, setAuditLogs] = useState(() => {
     const persisted = localStorage.getItem("grid-audit");
     if (persisted) {
@@ -289,8 +288,6 @@ function App() {
       },
     ];
   });
-  const [lastDamageRunImpacts, setLastDamageRunImpacts] = useState([]);
-
   const appendAudit = (role, action) => {
     setAuditLogs((prevLogs) => [
       ...prevLogs,
@@ -301,57 +298,6 @@ function App() {
         timestamp: new Date().toISOString(),
       },
     ]);
-  };
-
-  const fetchCompaniesFromBackend = async () => {
-    const response = await fetch(`${API_URL}/power-companies`);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch companies: ${response.status}`);
-    }
-    return response.json();
-  };
-
-  const createCompanyInBackend = async (companyIndex) => {
-    const payload = {
-      longName: `Company ${companyIndex}`,
-      shortName: `C${companyIndex}`,
-      commercialRate: Number(config.commercialRate),
-      residentialRate: Number(config.residentialRate),
-    };
-
-    const response = await fetch(`${API_URL}/power-companies`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(errorText || `Failed to create company ${payload.shortName}`);
-    }
-  };
-
-  const addCompanyToBackend = async () => {
-    const existingCompanies = await fetchCompaniesFromBackend();
-    const existingShortNames = new Set(existingCompanies.map((entry) => entry.shortName));
-
-    let nextIndex = existingCompanies.length + 1;
-    while (existingShortNames.has(`C${nextIndex}`)) {
-      nextIndex += 1;
-    }
-
-    await createCompanyInBackend(nextIndex);
-
-    const updatedCompanies = await fetchCompaniesFromBackend();
-    const companyCount = updatedCompanies.length;
-
-    setConfig((previous) => ({
-      ...previous,
-      numberOfCompanies: companyCount,
-    }));
-    appendAudit("admin", `Added company ${`C${nextIndex}`} to backend`);
-
-    return companyCount;
   };
 
   const buildGridCompaniesAndPlantsFromBackend = async (prev) => {
@@ -709,15 +655,6 @@ function App() {
     localStorage.setItem("grid-audit", JSON.stringify(auditLogs));
   }, [auditLogs]);
 
-  const moveGopher = (gopherId, x, y) => {
-    setGophers((previous) =>
-      previous.map((entry) =>
-        entry.id === gopherId ? { ...entry, x: Number(x), y: Number(y) } : entry
-      )
-    );
-    appendAudit("operator", `Moved gopher #${gopherId} to (${x}, ${y})`);
-  };
-
   const fetchMaintenanceIssueSnapshot = async (companies) => {
     const issueLists = await Promise.all(
       companies.map(async (company) => {
@@ -775,78 +712,15 @@ function App() {
 
     await syncGridDataFromBackend();
 
-    const latestGrid = gridDataRef.current;
     const afterSnapshot = await fetchMaintenanceIssueSnapshot(companies);
     const newIssues = afterSnapshot.filter((entry) => {
       const key = `${entry.companyShortName}::${String(entry.issue?.id)}`;
       return !beforeIds.has(key);
     });
 
-    const allPlants = latestGrid.plants || [];
-    const allSubstations = latestGrid.substations || [];
-    const allTransformers = latestGrid.transformers || [];
-    const plantByBackendId = new Map(
-      allPlants
-        .filter((plant) => plant.backendPlantId)
-        .map((plant) => [String(plant.backendPlantId), plant])
-    );
-    const substationByBackendId = new Map(
-      allSubstations
-        .filter((substation) => substation.backendSubstationId)
-        .map((substation) => [String(substation.backendSubstationId), substation])
-    );
-    const transformerByBackendId = new Map(
-      allTransformers
-        .filter((transformer) => transformer.backendTransformerId)
-        .map((transformer) => [String(transformer.backendTransformerId), transformer])
-    );
-
-    const impacts = newIssues.map((entry) => {
-      const facilityId = String(entry.issue?.facility?.id || "");
-      const plant = plantByBackendId.get(facilityId);
-      const substation = substationByBackendId.get(facilityId);
-      const transformer = transformerByBackendId.get(facilityId);
-
-      let facilityType = "Facility";
-      let facilityName = facilityId || "Unknown";
-      let plantName = "Unknown";
-
-      if (plant) {
-        facilityType = "Plant";
-        facilityName = plant.name;
-        plantName = plant.name;
-      } else if (substation) {
-        facilityType = "Substation";
-        facilityName = substation.name;
-        const parentPlant = allPlants.find((p) => p.id === substation.sourcePlantId);
-        plantName = parentPlant?.name || "Unknown";
-      } else if (transformer) {
-        facilityType = "Transformer";
-        facilityName = transformer.name;
-        const parentSubstation = allSubstations.find(
-          (s) => s.id === transformer.sourceSubstationId
-        );
-        const parentPlant = allPlants.find(
-          (p) => p.id === parentSubstation?.sourcePlantId
-        );
-        plantName = parentPlant?.name || "Unknown";
-      }
-
-      return {
-        id: entry.issue?.id,
-        companyShortName: entry.companyShortName,
-        companyLongName: entry.companyLongName,
-        facilityType,
-        facilityName,
-        plantName,
-        severityLevel: entry.issue?.severityLevel || "UNKNOWN",
-      };
-    });
-
-    setLastDamageRunImpacts(impacts);
     appendAudit(
       "operator",
-      `Ran backend gopher damage simulation. New issues created: ${impacts.length}`
+      `Ran backend gopher damage simulation. New issues created: ${newIssues.length}`
     );
   };
 
@@ -925,20 +799,14 @@ function App() {
       case "maintenance":
         return (
           <GopherControl
-            config={config}
             gophers={gophers}
             setGophers={setGophers}
-            facilityHealth={[
-              ...gridData.plants.map((p) => ({ ...p, type: "Plant" })),
-              ...gridData.substations.map((s) => ({ ...s, type: "Substation" })),
-              ...gridData.transformers.map((t) => ({ ...t, type: "Transformer" })),
-            ]}
             gridData={gridData}
             appendAudit={appendAudit}
           />
         );
       case "audit":
-        return <AuditLog logs={auditLogs} currentRole={currentRole} setCurrentRole={setCurrentRole} />;
+        return <AuditLog logs={auditLogs} />;
       default:
         return (
           <Dashboard
@@ -947,7 +815,6 @@ function App() {
             gridData={gridData}
             appendAudit={appendAudit}
             triggerDamageSimulation={triggerDamageSimulation}
-            lastDamageRunImpacts={lastDamageRunImpacts}
           />
         );
     }

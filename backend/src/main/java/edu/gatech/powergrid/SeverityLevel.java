@@ -1,7 +1,9 @@
 package edu.gatech.powergrid;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
 import org.javamoney.moneta.Money;
 
+import java.util.Locale;
 import java.util.Random;
 
 public enum SeverityLevel {
@@ -30,5 +32,19 @@ public enum SeverityLevel {
     public Money getRandomMaterialCost() {
         Random random = new Random();
         return Money.of(random.nextInt(maxMaterialCost - minMaterialCost + 1) + minMaterialCost, "USD");
+    }
+
+    @JsonCreator
+    public static SeverityLevel fromValue(String value) {
+        if (value == null) {
+            throw new IllegalArgumentException("Severity level is required");
+        }
+
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        if (normalized.equals("CRUCIAL") || normalized.equals("CRUICIAL")) {
+            return CRITICAL;
+        }
+
+        return SeverityLevel.valueOf(normalized);
     }
 }

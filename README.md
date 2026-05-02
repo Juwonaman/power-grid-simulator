@@ -1,9 +1,4 @@
-# Example Dockerized Java Service
 
-This repository contains an example Java service to help get your group project started.
-It contains two Docker separate service to demonstrate a how we may deploy a separate service for an application server and a front end service. In this example, we have a simple Java backend that uses [Spring Boot](https://spring.io/projects/spring-boot) as our web service framework, and an [nginx](https://www.nginx.com/) web server that serves our html file.
-
-For your convenience we have defined a [docker-compose](https://docs.docker.com/compose/) file to help define our application and orchestrate the deployment locally, as well as a [Makefile](https://www.gnu.org/software/make/manual/make.html) that effectively wraps some build commands for you.
 
 # Quickstart
 We can simply run `make && make up` to start our service. For those that do not have `make` installed, we can effectively do the same thing by running the following:
@@ -46,3 +41,4 @@ You will see the dependencies defined in `/backend/pom.xml`, and the maven comma
 We have also bootstrapped unit tests to run when building the container. You will find an empty backend test suite in `backend/src/test/java/edu/gatech/streamingwars/`
 Note that since our application normally depends on a database, we deploy the in memory [h2 database](https://www.h2database.com/html/main.html) for our tests.
 You will see that test are separately configured by the `application-test.properies` file
+# power-grid-simulator

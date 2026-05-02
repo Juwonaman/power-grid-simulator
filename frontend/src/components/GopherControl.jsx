@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 function GopherControl({
-  config,
   gophers,
   setGophers,
-  facilityHealth,
   gridData,
   appendAudit,
 }) {
@@ -11,7 +9,7 @@ function GopherControl({
     name: "",
     xCoordinate: "",
     yCoordinate: "",
-    destroyFrequency: 1,
+    destroyFrequency: 25,
     severityLevel: "MEDIUM",
   });
   const [selectedGopherId, setSelectedGopherId] = useState("");
@@ -95,53 +93,6 @@ function GopherControl({
         (employee.backendEmployeeId || employee.id)
     );
   }, [gridData?.employees, selectedCompany]);
-
-  const damagedFacilitiesFromIssues = useMemo(() => {
-    const unresolved = (maintenanceIssues || []).filter(
-      (issue) => issue?.issueResolved === false
-    );
-    if (unresolved.length === 0) {
-      return [];
-    }
-
-    const facilityByBackendId = new Map();
-    (gridData?.plants || []).forEach((facility) => {
-      if (facility.backendPlantId) {
-        facilityByBackendId.set(String(facility.backendPlantId), {
-          ...facility,
-          type: "Plant",
-        });
-      }
-    });
-    (gridData?.substations || []).forEach((facility) => {
-      if (facility.backendSubstationId) {
-        facilityByBackendId.set(String(facility.backendSubstationId), {
-          ...facility,
-          type: "Substation",
-        });
-      }
-    });
-    (gridData?.transformers || []).forEach((facility) => {
-      if (facility.backendTransformerId) {
-        facilityByBackendId.set(String(facility.backendTransformerId), {
-          ...facility,
-          type: "Transformer",
-        });
-      }
-    });
-
-    return unresolved.map((issue) => {
-      const backendFacilityId = String(issue?.facility?.id || "");
-      const resolvedFacility = facilityByBackendId.get(backendFacilityId);
-      return {
-        id: issue?.id || backendFacilityId,
-        name: resolvedFacility?.name || backendFacilityId || "Unknown",
-        type: resolvedFacility?.type || "Facility",
-        severityLevel: issue?.severityLevel || "UNKNOWN",
-        issueResolved: Boolean(issue?.issueResolved),
-      };
-    });
-  }, [maintenanceIssues, gridData?.plants, gridData?.substations, gridData?.transformers]);
 
   const facilityLabelByBackendId = useMemo(() => {
     const map = new Map();
@@ -240,7 +191,7 @@ function GopherControl({
     name: "",
     xCoordinate: "",
     yCoordinate: "",
-    destroyFrequency: 0.25,
+    destroyFrequency: 25,
     severityLevel: "MEDIUM",
   });
 };
@@ -292,15 +243,6 @@ function GopherControl({
   await fetchGophers();
   appendAudit("operator", `Randomly moved gopher ${selectedGopherId}`);
 };
-
-  const getDamagedFacilities = (gopher) =>
-  facilityHealth.filter((facility) => {
-    const distance = Math.hypot(
-      facility.x - gopher.xCoordinate,
-      facility.y - gopher.yCoordinate
-    );
-    return distance <= Number(config.gopherDamageProximity);
-  });
 
   const createMaintenanceIssue = async () => {
     if (!selectedCompanyShortName) {
@@ -405,6 +347,19 @@ function GopherControl({
       <br />
       <br />
 
+      <label htmlFor="destroyFrequency">Destroy Chance (%)</label>
+      <input
+        id="destroyFrequency"
+        name="destroyFrequency"
+        type="number"
+        min="1"
+        max="100"
+        value={gopher.destroyFrequency}
+        onChange={handleChange}
+      />
+      <br />
+      <br />
+
       <button onClick={createGopher}>Create Gopher</button>
       <label htmlFor="severityLevel">Severity</label>
       <select
@@ -416,7 +371,7 @@ function GopherControl({
         <option value="LOW">LOW</option>
         <option value="MEDIUM">MEDIUM</option>
         <option value="HIGH">HIGH</option>
-        <option value="CRUCIAL">CRUCIAL</option>
+        <option value="CRITICAL">CRITICAL</option>
       </select>
       <h3>Move Existing Gopher</h3>
       <select
@@ -478,15 +433,12 @@ function GopherControl({
         <p>No gophers created yet.</p>
       ) : (
         <ul>
-          {gophers.map((entry) => {
-            const impacted = getDamagedFacilities(entry);
-            return (
-              <li key={entry.name}>
-                {entry.name} at ({entry.xCoordinate}, {entry.yCoordinate}) - severity{" "}
-                {entry.severityLevel}
-              </li>
-            );
-          })}
+          {gophers.map((entry) => (
+            <li key={entry.name}>
+              {entry.name} at ({entry.xCoordinate}, {entry.yCoordinate}) - severity{" "}
+              {entry.severityLevel}
+            </li>
+          ))}
         </ul>
       )}
 
@@ -537,7 +489,7 @@ function GopherControl({
           <option value="LOW">LOW</option>
           <option value="MEDIUM">MEDIUM</option>
           <option value="HIGH">HIGH</option>
-          <option value="CRUCIAL">CRUCIAL</option>
+          <option value="CRITICAL">CRITICAL</option>
         </select>
         <input
           type="date"

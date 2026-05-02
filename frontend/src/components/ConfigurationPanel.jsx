@@ -2,20 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 
 const API_URL = "http://localhost:8080/api";
 
-const parseMoneyValue = (value) => {
-  if (value == null) return 0;
-  if (typeof value === "number") return value;
-  if (typeof value === "string") {
-    const n = parseFloat(value);
-    return Number.isNaN(n) ? 0 : n;
-  }
-  if (typeof value === "object") {
-    if (value.number != null) return Number(value.number);
-    if (value.numberStripped != null) return Number(value.numberStripped);
-  }
-  return 0;
-};
-
 const DEFAULT_PLANT_BUILD = {
   initialBuildingCost: 1_000_000,
   powerProductionCost: 0.12,
@@ -155,9 +141,6 @@ function ConfigurationPanel({
     setConfig((prevConfig) => ({ ...prevConfig, [name]: value }));
   };
 
-  const nextNumericId = (items) =>
-    items.reduce((maxValue, item) => Math.max(maxValue, Number(item.id) || 0), 0) + 1;
-
   const parseGridCoordinate = (value, label) => {
     const n = Math.round(Number(String(value).trim()));
     if (!Number.isFinite(n) || Number.isNaN(n)) {
@@ -176,7 +159,6 @@ function ConfigurationPanel({
   const plants = gridData.plants || [];
   const substations = gridData.substations || [];
   const transformers = gridData.transformers || [];
-  const customers = gridData.customers || [];
   const employees = gridData.employees || [];
 
   useEffect(() => {

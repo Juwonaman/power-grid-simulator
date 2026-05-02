@@ -36,9 +36,6 @@ function Dashboard({
   const [selectedBillingCompanyId, setSelectedBillingCompanyId] = useState(
     gridData.companies[0] ? String(gridData.companies[0].id) : ""
   );
-  const [selectedFacilitiesCompanyId, setSelectedFacilitiesCompanyId] = useState(
-    gridData.companies[0] ? String(gridData.companies[0].id) : ""
-  );
   const [companyTotalCosts, setCompanyTotalCosts] = useState(0);
   const [openMaintenanceIssueCount, setOpenMaintenanceIssueCount] = useState(0);
   const [billingCycleCount, setBillingCycleCount] = useState(0);
@@ -138,17 +135,6 @@ function Dashboard({
       })
     : [];
 
-  const companyCustomers = gridData.customers.filter((customer) => {
-    const transformer = gridData.transformers.find(
-      (t) => t.id === customer.transformerId
-    );
-    const substation = gridData.substations.find(
-      (s) => s.id === transformer?.sourceSubstationId
-    );
-    const plant = gridData.plants.find((p) => p.id === substation?.sourcePlantId);
-    return String(plant?.companyId) === selectedCompanyId;
-  });
-
   const selectedCompany = gridData.companies.find(
     (company) => String(company.id) === selectedCompanyId
   );
@@ -222,14 +208,6 @@ function Dashboard({
     fetchFinancialSummary();
   }, [financialsCompany?.shortName, gridData.billingCycles.length]);
 
-  const billingCompany = gridData.companies.find(
-    (company) => String(company.id) === selectedBillingCompanyId
-  );
-
-  const facilitiesCompany = gridData.companies.find(
-    (company) => String(company.id) === selectedFacilitiesCompanyId
-  );
-
   // Calculate financials for selected financials company
   const financialsCompanyCustomers = gridData.customers.filter((customer) => {
     const transformer = gridData.transformers.find(
@@ -248,12 +226,10 @@ function Dashboard({
       0
     );
     const totalCustomers = financialsCompanyCustomers.length;
-    const avgCustomerBill = totalCustomers > 0 ? totalRevenue / totalCustomers : 0;
     return {
       totalRevenue,
       totalCosts: companyTotalCosts,
       totalCustomers,
-      avgCustomerBill,
     };
   }, [financialsCompanyCustomers, companyTotalCosts]);
 
@@ -268,32 +244,6 @@ function Dashboard({
     const plant = gridData.plants.find((p) => p.id === substation?.sourcePlantId);
     return String(plant?.companyId) === selectedBillingCompanyId;
   });
-
-  // Get facilities for selected facilities company
-  const facilitiesCompanyFacilities = useMemo(() => {
-    const plants = gridData.plants
-      .filter((plant) => String(plant.companyId) === selectedFacilitiesCompanyId)
-      .map((entry) => ({ ...entry, type: "Plant" }));
-    
-    const substations = gridData.substations
-      .filter((substation) => {
-        const plant = gridData.plants.find((p) => p.id === substation.sourcePlantId);
-        return String(plant?.companyId) === selectedFacilitiesCompanyId;
-      })
-      .map((entry) => ({ ...entry, type: "Substation" }));
-    
-    const transformers = gridData.transformers
-      .filter((transformer) => {
-        const substation = gridData.substations.find(
-          (s) => s.id === transformer.sourceSubstationId
-        );
-        const plant = gridData.plants.find((p) => p.id === substation?.sourcePlantId);
-        return String(plant?.companyId) === selectedFacilitiesCompanyId;
-      })
-      .map((entry) => ({ ...entry, type: "Transformer" }));
-    
-    return [...plants, ...substations, ...transformers];
-  }, [gridData.plants, gridData.substations, gridData.transformers, selectedFacilitiesCompanyId]);
 
   const failedFacilities = [
     ...gridData.plants,
@@ -326,12 +276,6 @@ function Dashboard({
     gridData.transformers,
     config.gopherDamageProximity,
   ]);
-
-  const allFacilities = [
-    ...gridData.plants.map((entry) => ({ ...entry, type: "Plant" })),
-    ...gridData.substations.map((entry) => ({ ...entry, type: "Substation" })),
-    ...gridData.transformers.map((entry) => ({ ...entry, type: "Transformer" })),
-  ];
 
   const getHealthStatus = (health) => {
     if (health === 100) return "Healthy";
